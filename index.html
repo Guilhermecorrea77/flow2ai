@@ -202,7 +202,7 @@
 
   <!-- ===================== ETAPA 2: CANVAS + PAINEL ===================== -->
   <main id="view-2" class="app-view hidden">
-    <div class="h-full grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-2.5">
+    <div class="h-full grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-2.5">
 
       <!-- Canvas -->
       <div id="canvas" class="canvas tool-select rounded-2xl border border-slate-200 h-[62vh] lg:h-auto"
@@ -211,12 +211,18 @@
            onmousedown="cvDown(event)" onmousemove="cvMove(event)" onmouseup="cvUp(event)" onmouseleave="cvUp(event)"
            onwheel="cvWheel(event)" onkeydown="cvKey(event)">
 
-        <!-- Título do exemplo -->
-        <div class="absolute top-3 left-1/2 -translate-x-1/2 z-20 hud rounded-xl px-3.5 py-1.5 text-sm font-bold text-slate-800 flex items-center gap-2 max-w-[70%]" onmousedown="event.stopPropagation()">
+        <!-- Título do exemplo (topo centro) -->
+        <div class="absolute top-3 left-1/2 -translate-x-1/2 z-20 hud rounded-xl px-3.5 py-1.5 text-sm font-bold text-slate-800 flex items-center gap-2 max-w-[52%]" onmousedown="event.stopPropagation()">
           <span id="flowIcon">🔥</span><span id="flowTitle" class="truncate">Quente ou Frio</span>
         </div>
 
-        <!-- Paleta de blocos (fina, expande) -->
+        <!-- Modo do cursor: Selecionar / Mover (topo direita) -->
+        <div class="absolute top-3 right-3 z-20 hud rounded-xl p-1 flex items-center gap-0.5" onmousedown="event.stopPropagation()" role="toolbar" aria-label="Modo do cursor">
+          <button type="button" id="tSel" class="hud-btn !h-9 !min-w-9 !px-2.5 text-xs on" onclick="setTool('select')" title="Selecionar bloco (Tecla V)">↖ <span class="hidden sm:inline">Selecionar</span></button>
+          <button type="button" id="tHand" class="hud-btn !h-9 !min-w-9 !px-2.5 text-xs" onclick="setTool('hand')" title="Mover a tela (Tecla H ou segure Espaço)">✋ <span class="hidden sm:inline">Mover</span></button>
+        </div>
+
+        <!-- Paleta de blocos (fina, expande — topo esquerda) -->
         <div class="palette absolute left-3 top-3 z-20 hud rounded-2xl p-1.5 space-y-0.5" onmousedown="event.stopPropagation()" aria-label="Adicionar bloco">
           <div class="h-8 flex items-center px-3 text-xs font-bold text-slate-500 whitespace-nowrap"><span class="w-5 text-center shrink-0" aria-hidden="true">＋</span><span class="lbl ml-3">Adicionar bloco</span></div>
           <button type="button" class="pal-btn" onclick="addBlock('assign')" title="Variável: guarda um valor">
@@ -236,51 +242,71 @@
           <svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" onclick="svgClick(event)" onkeydown="svgKey(event)"></svg>
         </div>
 
-        <!-- Estado vazio -->
-        <div id="emptyState" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div class="text-center bg-white/90 border border-dashed border-slate-300 rounded-2xl px-6 py-5 max-w-sm">
-            <div class="text-3xl mb-1">✏️</div>
-            <p class="font-bold text-slate-800">Seu fluxograma está vazio</p>
-            <p class="text-sm text-slate-600 mt-1">Passe o mouse na barra da esquerda e clique em um bloco para começar.</p>
+        <!-- Estado vazio interativo (Começar do zero) -->
+        <div id="emptyState" class="hidden absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+          <div class="text-center bg-white/95 border border-slate-200 shadow-lg rounded-2xl px-6 py-5 max-w-md pointer-events-auto space-y-3" onmousedown="event.stopPropagation()">
+            <div class="text-3xl">🧭</div>
+            <div>
+              <p class="font-extrabold text-slate-900 text-base">Comece seu fluxograma do zero</p>
+              <p class="text-xs text-slate-600 mt-1">Como todo bom programa começa? Escolha o primeiro passo abaixo (o assistente à direita vai sugerir os próximos e avisar se houver furos):</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <button type="button" onclick="quickStart('assign')" class="p-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-slate-800 cursor-pointer">
+                📦 Iniciar variável<br><span class="font-normal text-slate-500">ex: pontos = 0</span>
+              </button>
+              <button type="button" onclick="quickStart('input')" class="p-2.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-xs font-bold text-slate-800 cursor-pointer">
+                🎤 Perguntar dado<br><span class="font-normal text-slate-500">ex: Ler valor</span>
+              </button>
+              <button type="button" onclick="quickStart('output')" class="p-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-slate-800 cursor-pointer">
+                📢 Boas-vindas<br><span class="font-normal text-slate-500">ex: Mostrar título</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Barra única inferior -->
-        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 hud rounded-2xl p-1.5 flex items-center gap-1 flex-wrap justify-center max-w-[96%]" onmousedown="event.stopPropagation()" role="toolbar" aria-label="Ferramentas">
-          <button type="button" id="tSel" class="hud-btn on" onclick="setTool('select')" title="Selecionar (V)">↖ <span class="hidden sm:inline">Selecionar</span></button>
-          <button type="button" id="tHand" class="hud-btn" onclick="setTool('hand')" title="Mãozinha para mover a tela (H ou segure Espaço)">✋ <span class="hidden sm:inline">Mover</span></button>
-          <span class="w-px h-7 bg-slate-200 mx-0.5"></span>
-          <button type="button" class="hud-btn" onclick="zoomBy(-0.12)" title="Afastar" aria-label="Afastar">－</button>
-          <button type="button" id="zoomLbl" class="hud-btn text-xs" onclick="fitView()" title="Ajustar à tela (F)">100%</button>
-          <button type="button" class="hud-btn" onclick="zoomBy(0.12)" title="Aproximar" aria-label="Aproximar">＋</button>
-          <span class="w-px h-7 bg-slate-200 mx-0.5"></span>
-          <button type="button" id="btnNext" class="hud-btn primary" onclick="simStep()" title="Executa um bloco por vez">▶ Próximo passo</button>
-          <button type="button" class="hud-btn" onclick="simAuto()" title="Executa tudo sozinho">⏩ <span class="hidden sm:inline">Rodar tudo</span></button>
-          <button type="button" class="hud-btn" onclick="simReset()" title="Recomeçar" aria-label="Recomeçar">↺</button>
+        <!-- Controles de Zoom (embaixo à esquerda, compacto) -->
+        <div class="absolute bottom-3 left-3 z-20 hud rounded-xl p-1 flex items-center gap-0.5" onmousedown="event.stopPropagation()" role="group" aria-label="Zoom do fluxograma">
+          <button type="button" class="hud-btn !h-9 !min-w-9 !px-2" onclick="zoomBy(-0.12)" title="Afastar (-)" aria-label="Afastar">－</button>
+          <button type="button" id="zoomLbl" class="hud-btn !h-9 !min-w-12 !px-2 text-xs" onclick="fitView()" title="Ajustar à tela (Tecla F)">100%</button>
+          <button type="button" class="hud-btn !h-9 !min-w-9 !px-2" onclick="zoomBy(0.12)" title="Aproximar (+)" aria-label="Aproximar">＋</button>
         </div>
       </div>
 
       <!-- Painel lateral -->
       <aside class="bg-white border border-slate-200 rounded-2xl flex flex-col min-h-0 overflow-hidden">
 
-        <!-- Modo: simulação -->
+        <!-- Modo: simulação + assistente de lógica -->
         <div id="panelSim" class="flex flex-col min-h-0 flex-1">
-          <div class="px-4 pt-4 pb-3 border-b border-slate-100">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-slate-900">O que o programa está pensando</h3>
-              <span id="simPill" class="text-xs px-2 py-1 rounded-full font-bold bg-slate-100 text-slate-600">Parado</span>
+          <!-- Cabeçalho + Controles de Execução no topo do painel -->
+          <div class="px-4 pt-3.5 pb-3 border-b border-slate-100 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-900 leading-tight">Testar e revisar lógica</h3>
+                <p class="text-xs text-slate-500">Rode passo a passo (pausa ao pedir dados).</p>
+              </div>
+              <span id="simPill" class="text-xs px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-600 shrink-0">Parado</span>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">No jargão: <em>memória</em> (variáveis) e <em>saída</em>.</p>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnNext" class="hud-btn primary flex-1 !h-10 text-xs font-bold shadow-xs" onclick="simStep()" title="Executa um bloco por vez">▶ Próximo passo</button>
+              <button type="button" id="btnAutoRun" class="hud-btn !h-10 !px-3 bg-slate-100 hover:bg-slate-200 text-xs font-bold" onclick="simAuto()" title="Roda sozinho e pausa quando precisar digitar dados">⏩ Rodar</button>
+              <button type="button" class="hud-btn !h-10 !min-w-10 !px-2.5 bg-slate-100 hover:bg-slate-200 text-sm" onclick="simReset()" title="Recomeçar do início" aria-label="Recomeçar">↺</button>
+            </div>
           </div>
 
           <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-3">
-            <!-- Caixa de entrada durante a simulação -->
+            <!-- Caixa de entrada durante a simulação (pausa automática!) -->
             <form id="simInputBox" class="hidden pop rounded-xl border-2 border-indigo-400 bg-indigo-50 p-3 space-y-2" onsubmit="event.preventDefault(); simSubmit();">
-              <p class="text-sm font-bold text-indigo-900">🎤 O programa está perguntando:</p>
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-bold text-indigo-900">🎤 Digite os dados para continuar:</p>
+                <span id="simAutoPausedTag" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-200 text-indigo-900">Pausado</span>
+              </div>
               <div id="simInputFields" class="space-y-2"></div>
               <p id="simInputErr" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5" role="alert"></p>
-              <button type="submit" class="w-full h-11 rounded-lg bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Responder</button>
+              <button type="submit" class="w-full h-11 rounded-lg bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 cursor-pointer">Confirmar e continuar →</button>
             </form>
+
+            <!-- Assistente de Lógica & Sugestões (especialmente útil ao criar do zero!) -->
+            <div id="coachBox" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2"></div>
 
             <!-- Gavetas de variáveis -->
             <div>
@@ -296,8 +322,8 @@
           </div>
 
           <div class="p-3 border-t border-slate-100 space-y-2">
-            <p class="text-xs text-slate-500 text-center">💡 Clique em um bloco do desenho para mudar o que ele faz.</p>
-            <button type="button" id="btnGoAI" onclick="goStep(3)" class="w-full h-12 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800">Pronto? Leve para a IA →</button>
+            <p class="text-xs text-slate-500 text-center">💡 Clique em qualquer bloco do desenho para editar.</p>
+            <button type="button" id="btnGoAI" onclick="goStep(3)" class="w-full h-11 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 cursor-pointer">Pronto? Leve para a IA →</button>
           </div>
         </div>
 
@@ -579,183 +605,200 @@ const PRESETS = {
   desconto: {
     icon: "🛒", name: "Cupom & Frete", level: "Fácil", theme: "linear_minimal",
     title: "Calculadora de Cupom VIP e Frete Grátis",
-    desc: "Calcula desconto para clientes VIP e frete grátis acima de R$ 150.",
-    watch: [["valorCompra","Valor da compra",brl],["clienteVIP","Cliente VIP?",x => x === undefined ? undefined : (x ? "Sim" : "Não")],["desconto","Desconto",brl],["subtotal","Total",brl]],
+    desc: "Calcula 15% de desconto VIP e frete grátis a partir de R$ 150.",
+    watch: [["valorCompra","Compra",brl],["desconto","Desconto",brl],["frete","Frete",brl],["total","Total final",brl]],
     nodes: [
-      { type: "input", text: "Ler valorCompra, clienteVIP", note: "Valor do carrinho (> 0) e se o cliente é VIP",
+      { type: "assign", text: "desconto = 0, frete = 0, total = 0", note: "Prepara os valores iniciais zerados",
+        run: v => { v.desconto = 0; v.frete = 0; v.total = 0; return "Iniciou desconto, frete e total em R$ 0,00."; } },
+      { type: "input", text: "Ler valorCompra (> 0) e clienteVIP", note: "Lê o valor do carrinho e se possui cupom VIP",
         ask: [{ key: "valorCompra", label: "Valor da compra (R$)", kind: "number", def: 160, auto: [160],
                 validate: val => (!Number.isFinite(val) || val <= 0) ? "Informe um valor maior que R$ 0." : null },
               { key: "clienteVIP", label: "É cliente VIP?", kind: "yesno", def: true, auto: [true] }],
-        run: v => `Leu: compra de ${brl(v.valorCompra)}, cliente VIP: ${v.clienteVIP ? "sim" : "não"}.` },
-      { type: "if", text: "clienteVIP == Verdadeiro", note: "VIP ganha 15% de desconto",
-        trueText: "desconto = valorCompra × 15%", falseText: "desconto = 0",
+        run: v => `Leu compra de ${brl(v.valorCompra)} (VIP: ${v.clienteVIP ? "Sim" : "Não"}).` },
+      { type: "if", text: "clienteVIP == Verdadeiro", note: "Clientes VIP recebem 15% de desconto",
+        trueText: "desconto = valorCompra × 0,15", falseText: "desconto = 0",
         cond: v => !!v.clienteVIP,
         effect: (v, ok) => { v.desconto = ok ? +(v.valorCompra * 0.15).toFixed(2) : 0; },
-        say: (v, ok) => `É cliente VIP? ${ok ? "Sim" : "Não"} → desconto de ${brl(v.desconto)}.` },
-      { type: "assign", text: "subtotal = valorCompra - desconto", note: "Valor com desconto",
-        run: v => { v.subtotal = +(v.valorCompra - v.desconto).toFixed(2); return `Calculou o total: ${brl(v.valorCompra)} − ${brl(v.desconto)} = ${brl(v.subtotal)}.`; } },
-      { type: "if", text: "subtotal >= 150", note: "Frete grátis a partir de R$ 150",
-        trueText: 'Mostrar "Frete Grátis 🚚"', falseText: "subtotal = subtotal + 20",
+        say: (v, ok) => `Cliente VIP? ${ok ? "Sim" : "Não"} → desconto = ${brl(v.desconto)}.` },
+      { type: "assign", text: "subtotal = valorCompra - desconto", note: "Calcula o valor após o desconto",
+        run: v => { v.subtotal = +(v.valorCompra - v.desconto).toFixed(2); return `Subtotal com desconto: ${brl(v.subtotal)}.`; } },
+      { type: "if", text: "subtotal >= 150", note: "Isenta o frete em compras a partir de R$ 150",
+        trueText: "frete = 0", falseText: "frete = 20",
         cond: v => v.subtotal >= 150,
-        effect: (v, ok) => { if (!ok) v.subtotal = +(v.subtotal + 20).toFixed(2); },
-        say: (v, ok) => ok ? `O total é ≥ R$ 150? Sim → mostrou "Frete Grátis 🚚".` : `O total é ≥ R$ 150? Não → somou R$ 20 de frete (agora ${brl(v.subtotal)}).` },
-      { type: "output", text: "Mostrar resumo e total final", note: "Mostra a economia e o valor final",
-        run: v => `Mostrou o resumo: total a pagar ${brl(v.subtotal)} (economizou ${brl(v.desconto)}).` }
+        effect: (v, ok) => { v.frete = ok ? 0 : 20; },
+        say: (v, ok) => `Subtotal (${brl(v.subtotal)}) ≥ R$ 150? ${ok ? "Sim → frete grátis (R$ 0,00)." : "Não → frete = R$ 20,00."}` },
+      { type: "assign", text: "total = subtotal + frete", note: "Soma subtotal com o frete definido",
+        run: v => { v.total = +(v.subtotal + v.frete).toFixed(2); return `Calculou total final: ${brl(v.subtotal)} + ${brl(v.frete)} = ${brl(v.total)}.`; } },
+      { type: "output", text: "Mostrar subtotal, frete e total", note: "Exibe o recibo completo na tela",
+        run: v => `Mostrou recibo: desconto ${brl(v.desconto)}, frete ${brl(v.frete)}, total ${brl(v.total)}.` }
     ]
   },
 
   triagem: {
     icon: "🤖", name: "Triagem com IA", level: "Médio", theme: "glass_modern",
     title: "Central de Triagem de Chamados com IA",
-    desc: "Lê a mensagem do cliente e separa os casos urgentes da fila normal.",
-    watch: [["relato","Mensagem"],["urgencia","Urgência"]],
+    desc: "Classifica a urgência da mensagem e define a fila e a resposta.",
+    watch: [["relato","Mensagem"],["urgencia","Urgência"],["fila","Fila definida"]],
     nodes: [
-      { type: "input", text: "Ler relatoCliente", note: "O cliente descreve o problema (texto obrigatório)",
+      { type: "input", text: "Ler relatoCliente", note: "Lê a descrição do problema (obrigatório)",
         ask: [{ key: "relato", label: "Mensagem do cliente", kind: "text", def: "O sistema caiu e não consigo vender!", auto: ["O sistema caiu e não consigo vender!"],
                 validate: val => !String(val || "").trim() ? "Escreva a mensagem do cliente." : null }],
-        run: v => `Leu a mensagem: "${v.relato}".` },
-      { type: "assign", text: "urgencia = classificarComIA(relato)", note: "A IA avalia o tom e o risco",
+        run: v => `Leu o relato: "${v.relato}".` },
+      { type: "assign", text: "urgencia = classificarComIA(relatoCliente)", note: "Analisa palavras críticas e sentimento",
         run: v => { v.urgencia = /caiu|urgente|parad|não consigo|nao consigo|erro|fora do ar/i.test(v.relato) ? "ALTA" : "NORMAL";
-                    return `A IA classificou a urgência como ${v.urgencia}.`; } },
-      { type: "if", text: 'urgencia == "ALTA"', note: "Separa casos críticos",
-        trueText: 'Mostrar "🚨 Prioridade crítica"', falseText: 'Mostrar "Fila normal"',
+                    return `Classificou urgencia = "${v.urgencia}".`; } },
+      { type: "if", text: 'urgencia == "ALTA"', note: "Define a fila e o prazo conforme a urgência",
+        trueText: 'fila = "🚨 Crítica (imediata)"', falseText: 'fila = "📋 Padrão (até 24h)"',
         cond: v => v.urgencia === "ALTA",
-        say: (v, ok) => `A urgência é ALTA? ${ok ? "Sim → 🚨 prioridade crítica." : "Não → fila normal."}` },
-      { type: "output", text: "Mostrar etiqueta e resposta sugerida", note: "Rascunho pronto para revisar",
-        run: v => v.urgencia === "ALTA"
-          ? 'Mostrou ALTA e sugeriu: "Sentimos pelo ocorrido, já acionamos o suporte prioritário."'
-          : 'Mostrou NORMAL e sugeriu: "Recebemos sua mensagem e responderemos em breve."' }
+        effect: (v, ok) => { v.fila = ok ? "🚨 Crítica" : "📋 Padrão"; },
+        say: (v, ok) => `Urgência é ALTA? ${ok ? "Sim → encaminhou para fila crítica." : "Não → encaminhou para fila padrão."}` },
+      { type: "output", text: "Mostrar urgencia, fila e resposta sugerida", note: "Exibe painel de atendimento com rascunho",
+        run: v => `Mostrou fila ${v.fila} e resposta sugerida para o atendente.` }
     ]
   },
 
   quiz: {
     icon: "🧠", name: "Quiz de Estudos", level: "Médio", theme: "duolingo_pop",
     title: "Quiz Interativo com Placar",
-    desc: "Três perguntas, pontos por acerto e explicação quando erra.",
-    watch: [["pontos","Pontos"],["pergunta","Pergunta atual",x => x === undefined ? undefined : `${Math.min(x + 1, 3)} de 3`],["resposta","Última resposta"]],
+    desc: "Mostra cada pergunta, confere o gabarito, soma pontos e avança o índice.",
+    watch: [["pontos","Pontos"],["indice","Pergunta",x => x === undefined ? undefined : `${Math.min(x + 1, 3)} de 3`],["resposta","Resposta"]],
     nodes: [
-      { type: "assign", text: "pontos = 0, pergunta = 0", note: "Placar começa zerado na pergunta 1",
-        run: v => { v.pontos = 0; v.pergunta = 0; return "Zerou o placar e começou na pergunta 1."; } },
-      { type: "while", text: "pergunta < totalPerguntas", note: "Percorre todas as perguntas",
-        cond: v => v.pergunta < QUIZ.length,
-        say: (v, ok) => ok ? `Ainda há perguntas (${v.pergunta + 1} de 3)? Sim → pergunta.` : "Respondeu todas → sai da repetição." },
-      { type: "input", text: "Ler alternativaEscolhida", inLoop: true, note: "O jogador escolhe uma opção",
-        ask: [{ key: "resposta", label: v => QUIZ[v.pergunta].q, kind: "choice", options: v => QUIZ[v.pergunta].opts, def: "A", auto: ["A", "C", "A"] }],
-        run: v => `Leu a resposta: ${v.resposta}.` },
-      { type: "if", text: "alternativa == correta", inLoop: true, note: "Pontua ou explica e avança",
-        trueText: "pontos = pontos + 10", falseText: "Mostrar explicação",
-        cond: v => v.resposta === QUIZ[v.pergunta].ok,
-        effect: (v, ok) => { v._why = QUIZ[v.pergunta].why; if (ok) v.pontos += 10; v.pergunta++; },
-        say: (v, ok) => ok ? `Acertou? Sim → +10 pontos (total ${v.pontos}).` : `Acertou? Não → explicou: ${v._why}` },
-      { type: "output", text: "Mostrar medalha e pontos", note: "Resumo no final",
-        run: v => `Mostrou o resultado: ${v.pontos} de 30 pontos ${v.pontos === 30 ? "🥇" : v.pontos >= 20 ? "🥈" : "🥉"}.` }
+      { type: "assign", text: "pontos = 0, indice = 0, total = 3", note: "Zera pontuação e começa no índice 0",
+        run: v => { v.pontos = 0; v.indice = 0; v.total = 3; return "Iniciou pontos = 0, indice = 0 e total = 3."; } },
+      { type: "while", text: "indice < total", note: "Repete enquanto houver perguntas pendentes",
+        cond: v => v.indice < v.total,
+        say: (v, ok) => ok ? `Índice (${v.indice}) < ${v.total}? Sim → abre pergunta ${v.indice + 1}.` : "Todas as 3 perguntas respondidas → sai do laço." },
+      { type: "output", text: "Mostrar pergunta[indice] e alternativas", inLoop: true, note: "Exibe o enunciado antes de ler a resposta",
+        run: v => `Mostrou na tela: "${QUIZ[v.indice].q}".` },
+      { type: "input", text: "Ler respostaAluno", inLoop: true, note: "Lê a alternativa escolhida (A, B ou C)",
+        ask: [{ key: "resposta", label: v => QUIZ[v.indice].q, kind: "choice", options: v => QUIZ[v.indice].opts, def: "A", auto: ["A", "C", "A"] }],
+        run: v => `Jogador marcou a opção ${v.resposta}.` },
+      { type: "if", text: "respostaAluno == gabarito[indice]", inLoop: true, note: "Soma 10 pontos ou exibe a explicação",
+        trueText: "pontos = pontos + 10", falseText: "Mostrar explicação da correta",
+        cond: v => v.resposta === QUIZ[v.indice].ok,
+        effect: (v, ok) => { v._why = QUIZ[v.indice].why; if (ok) v.pontos += 10; },
+        say: (v, ok) => ok ? `Acertou! Somou +10 (pontos = ${v.pontos}).` : `Errou → mostrou: "${v._why}"` },
+      { type: "assign", text: "indice = indice + 1", inLoop: true, note: "Avança para a próxima pergunta (evita laço infinito)",
+        run: v => { v.indice++; return `Avançou indice para ${v.indice}.`; } },
+      { type: "output", text: "Mostrar pontuação final e medalha", note: "Tela de encerramento do quiz",
+        run: v => `Mostrou placar final: ${v.pontos}/30 pontos ${v.pontos === 30 ? "🥇" : v.pontos >= 20 ? "🥈" : "🥉"}.` }
     ]
   },
 
   emprestimo: {
     icon: "💰", name: "Empréstimo", level: "Fácil", theme: "editorial_warm",
     title: "Simulador de Crédito (Regra dos 30%)",
-    desc: "Aprova a parcela só se ela couber em até 30% da renda.",
-    watch: [["renda","Renda mensal",brl],["parcela","Parcela",brl],["limite","Limite (30%)",brl]],
+    desc: "Calcula o limite saudável da renda e aprova ou recusa a parcela.",
+    watch: [["renda","Renda mensal",brl],["parcela","Parcela",brl],["limite","Teto (30%)",brl],["comprometido","% da renda",x => x === undefined ? undefined : x + "%"]],
     nodes: [
-      { type: "input", text: "Ler rendaMensal, valorParcela", note: "Renda (> 0) e parcela desejada (> 0)",
+      { type: "input", text: "Ler rendaMensal (> 0) e valorParcela (> 0)", note: "Valida valores positivos para evitar divisão por zero",
         ask: [{ key: "renda", label: "Renda mensal (R$)", kind: "number", def: 3000, auto: [3000],
                 validate: val => (!Number.isFinite(val) || val <= 0) ? "A renda mensal precisa ser maior que zero." : null },
               { key: "parcela", label: "Parcela desejada (R$)", kind: "number", def: 800, auto: [800],
                 validate: val => (!Number.isFinite(val) || val <= 0) ? "A parcela precisa ser maior que zero." : null }],
-        run: v => `Leu: renda ${brl(v.renda)}, parcela ${brl(v.parcela)}.` },
-      { type: "assign", text: "limite = rendaMensal × 0,30", note: "Teto saudável de 30%",
-        run: v => { v.limite = +(v.renda * 0.3).toFixed(2); return `Calculou o limite: 30% de ${brl(v.renda)} = ${brl(v.limite)}.`; } },
-      { type: "if", text: "valorParcela <= limite", note: "Cabe no bolso?",
-        trueText: 'Mostrar "✅ Crédito aprovado"', falseText: 'Mostrar "Sugerir mais parcelas"',
+        run: v => `Leu renda de ${brl(v.renda)} e parcela de ${brl(v.parcela)}.` },
+      { type: "assign", text: "limite = rendaMensal × 0,30, comprometido = (valorParcela / rendaMensal) × 100", note: "Calcula o teto de 30% e a fatia comprometida",
+        run: v => { v.limite = +(v.renda * 0.3).toFixed(2); v.comprometido = Math.round((v.parcela / v.renda) * 100);
+                    return `Teto de 30% = ${brl(v.limite)} (${v.comprometido}% da renda).`; } },
+      { type: "if", text: "valorParcela <= limite", note: "Verifica se a parcela cabe nos 30%",
+        trueText: 'status = "✅ Aprovado"', falseText: 'status = "❌ Recusado (> 30%)"',
         cond: v => v.parcela <= v.limite,
-        say: (v, ok) => `${brl(v.parcela)} cabe em ${brl(v.limite)}? ${ok ? "Sim → aprovado." : "Não → sugeriu mais parcelas."}` },
-      { type: "output", text: "Mostrar quanto da renda fica comprometido", note: "Barra visual da renda",
-        run: v => `Mostrou: a parcela usa ${Math.round(v.parcela / v.renda * 100)}% da renda.` }
+        effect: (v, ok) => { v.status = ok ? "✅ Aprovado" : "❌ Recusado"; },
+        say: (v, ok) => `${brl(v.parcela)} ≤ ${brl(v.limite)}? ${ok ? "Sim → crédito aprovado." : "Não → recusado (sugerir mais parcelas)."}` },
+      { type: "output", text: "Mostrar status, limite e % comprometido", note: "Exibe o parecer e o medidor visual",
+        run: v => `Mostrou: ${v.status} — compromete ${v.comprometido}% da renda (limite ${brl(v.limite)}).` }
     ]
   },
 
   login: {
     icon: "🔐", name: "Login Seguro", level: "Médio", theme: "neobrutal",
     title: "Login com Limite de 3 Tentativas",
-    desc: "Pede a senha e bloqueia depois de 3 erros. (A senha certa é flow2ai.)",
-    watch: [["erros","Erros"],["senha","Senha digitada",x => x === undefined ? undefined : "•".repeat(String(x).length)],["entrou","Entrou?",x => x === undefined ? undefined : (x ? "Sim" : "Não")]],
+    desc: "Pede a senha até acertar ou atingir 3 erros, e decide a tela final.",
+    watch: [["erros","Erros"],["senha","Senha",x => x === undefined ? undefined : "•".repeat(String(x).length)],["entrou","Autenticado?",x => x === undefined ? undefined : (x ? "Sim" : "Não")]],
     nodes: [
-      { type: "assign", text: "erros = 0, entrou = Falso", note: "Zera o contador de erros e marca como não autenticado",
+      { type: "assign", text: "erros = 0, entrou = Falso", note: "Inicia sem erros e ainda não autenticado",
         run: v => { v.erros = 0; v.entrou = false; return "Iniciou erros = 0 e entrou = Falso."; } },
-      { type: "while", text: "erros < 3 E entrou == Falso", note: "Deixa tentar até 3 vezes",
+      { type: "while", text: "erros < 3 E entrou == Falso", note: "Continua enquanto tiver tentativas e não tiver entrado",
         cond: v => v.erros < 3 && !v.entrou,
-        say: (v, ok) => ok ? `Erros (${v.erros}) < 3 e entrou == Falso? Sim → pede a senha.` : (v.entrou ? "entrou == Verdadeiro → sai da repetição." : "Chegou a 3 erros → sai da repetição.") },
-      { type: "input", text: "Ler senhaDigitada", inLoop: true, note: "Campo de senha",
-        ask: [{ key: "senha", label: "Digite a senha (a certa é flow2ai)", kind: "text", def: "1234", auto: ["1234", "flow2ai"],
+        say: (v, ok) => ok ? `Erros (${v.erros}) < 3 e entrou == Falso? Sim → pede a senha.` : (v.entrou ? "entrou == Verdadeiro → sai do laço." : "Atingiu 3 erros → sai do laço.") },
+      { type: "input", text: "Ler senhaDigitada", inLoop: true, note: "Lê a senha informada pelo usuário",
+        ask: [{ key: "senha", label: "Digite a senha (teste: flow2ai)", kind: "text", def: "1234", auto: ["1234", "flow2ai"],
                 validate: val => !String(val || "").length ? "Digite a senha." : null }],
         run: () => "Leu a senha digitada." },
-      { type: "if", text: "senhaDigitada == senhaCorreta", inLoop: true, note: "Confere a senha",
+      { type: "if", text: "senhaDigitada == senhaCorreta", inLoop: true, note: "Valida credencial ou soma 1 erro",
         trueText: "entrou = Verdadeiro", falseText: "erros = erros + 1",
         cond: v => v.senha === "flow2ai",
         effect: (v, ok) => { if (ok) v.entrou = true; else v.erros++; },
-        say: (v, ok) => ok ? "A senha confere? Sim → marcou entrou = Verdadeiro." : `A senha confere? Não → erros agora é ${v.erros}.` },
-      { type: "output", text: "Mostrar boas-vindas ou conta bloqueada", note: "Resultado do acesso",
-        run: v => v.entrou ? 'Mostrou: "Bem-vindo! 👋"' : 'Mostrou: "Conta bloqueada 🔒"' }
+        say: (v, ok) => ok ? "Senha correta! Marcou entrou = Verdadeiro." : `Senha incorreta! Erros = ${v.erros} de 3.` },
+      { type: "if", text: "entrou == Verdadeiro", note: "Decide qual tela mostrar após sair do laço",
+        trueText: 'Mostrar "✅ Bem-vindo ao painel!"', falseText: 'Mostrar "🔒 Conta bloqueada (3 erros)"',
+        cond: v => !!v.entrou,
+        say: (v, ok) => ok ? 'entrou == Verdadeiro? Sim → mostrou "✅ Bem-vindo ao painel!".' : 'entrou == Verdadeiro? Não → mostrou "🔒 Conta bloqueada".' }
     ]
   },
 
   pomodoro: {
     icon: "🍅", name: "Pomodoro", level: "Médio", theme: "flowgorithm",
     title: "Temporizador Pomodoro",
-    desc: "Conta o tempo de foco, soma o ciclo e escolhe pausa curta ou longa.",
-    watch: [["tarefa","Tarefa"],["minutos","Minutos restantes"],["ciclos","Ciclos feitos"]],
+    desc: "Conta o tempo de foco, soma o ciclo concluído e escolhe a pausa.",
+    watch: [["tarefa","Tarefa"],["minutos","Minutos restantes"],["ciclos","Ciclos concluídos"]],
     nodes: [
-      { type: "input", text: "Ler tarefa, ciclosFeitos", note: "O que vai estudar e quantos ciclos já completou antes",
+      { type: "input", text: "Ler tarefa, ciclosFeitos (>= 0)", note: "Lê a meta de estudo e quantos ciclos já completou",
         ask: [{ key: "tarefa", label: "O que vai estudar?", kind: "text", def: "Lógica", auto: ["Lógica"],
                 validate: val => !String(val || "").trim() ? "Digite a tarefa." : null },
               { key: "ciclos", label: "Ciclos já feitos hoje (0 ou mais)", kind: "number", def: 3, auto: [3],
                 validate: val => (!Number.isInteger(val) || val < 0) ? "Informe um número inteiro a partir de 0." : null }],
-        run: v => { v.minutos = 3; return `Leu "${v.tarefa}" (${v.ciclos} ciclos feitos). Simulação rápida: 3 min de foco.`; } },
-      { type: "while", text: "minutosRestantes > 0", note: "Relógio regressivo",
+        run: v => `Leu tarefa "${v.tarefa}" (${v.ciclos} ciclos anteriores).` },
+      { type: "assign", text: "minutosRestantes = 25", note: "Inicia o cronômetro do ciclo (simulação rápida: 3 passos)",
+        run: v => { v.minutos = 3; return "Iniciou o relógio regressivo (3 passos na simulação rápida)."; } },
+      { type: "while", text: "minutosRestantes > 0", note: "Mantém a contagem enquanto restar tempo",
         cond: v => v.minutos > 0,
-        say: (v, ok) => ok ? `Faltam ${v.minutos} min. É maior que 0? Sim → continua.` : "Chegou a 0 → acabou o foco." },
-      { type: "assign", text: "minutosRestantes = minutosRestantes - 1", inLoop: true, note: "Atualiza o relógio",
-        run: v => { v.minutos--; return `Passou 1 minuto. Restam ${v.minutos}.`; } },
-      { type: "assign", text: "ciclosFeitos = ciclosFeitos + 1", note: "Conta o ciclo que acabou de terminar",
-        run: v => { v.ciclos++; return `Ciclo concluído! Total hoje: ${v.ciclos}.`; } },
-      { type: "if", text: "ciclosFeitos % 4 == 0", note: "A cada 4 ciclos, pausa longa",
+        say: (v, ok) => ok ? `Restam ${v.minutos} min (> 0) → continua focado.` : "Relógio chegou a 0 → encerra o foco." },
+      { type: "output", text: "Mostrar relógio (minutosRestantes)", inLoop: true, note: "Atualiza o visor de tempo na tela",
+        run: v => `Visor do relógio: ${v.minutos}:00.` },
+      { type: "assign", text: "minutosRestantes = minutosRestantes - 1", inLoop: true, note: "Desconta 1 minuto a cada ciclo do relógio",
+        run: v => { v.minutos--; return `Passou 1 minuto (restam ${v.minutos}).`; } },
+      { type: "assign", text: "ciclosFeitos = ciclosFeitos + 1", note: "Soma o ciclo de foco recém-concluído",
+        run: v => { v.ciclos++; return `Somou +1 ciclo concluído (total: ${v.ciclos}).`; } },
+      { type: "if", text: "ciclosFeitos % 4 == 0", note: "A cada 4 ciclos completos, libera pausa longa",
         trueText: 'Mostrar "☕ Pausa longa (15 min)"', falseText: 'Mostrar "🧘 Pausa curta (5 min)"',
         cond: v => v.ciclos % 4 === 0,
-        say: (v, ok) => `${v.ciclos} é múltiplo de 4? ${ok ? "Sim → pausa longa de 15 min." : "Não → pausa curta de 5 min."}` },
-      { type: "output", text: "Mostrar alerta sonoro e visual", note: "Avisa o fim do ciclo",
-        run: () => "Tocou o alarme e mostrou o aviso. 🔔" }
+        say: (v, ok) => `Ciclo ${v.ciclos} é múltiplo de 4? ${ok ? 'Sim → mostrou "☕ Pausa longa (15 min)".' : 'Não → mostrou "🧘 Pausa curta (5 min)".'}` }
     ]
   },
 
   agua: {
     icon: "💧", name: "Meta de Água", level: "Fácil", theme: "retro_arcade",
     title: "Rastreador de Hidratação",
-    desc: "Calcula sua meta de água pelo peso e acompanha cada copo.",
-    watch: [["peso","Peso (kg)"],["meta","Meta (ml)"],["consumido","Bebido (ml)"]],
+    desc: "Calcula a meta diária (35 ml/kg) e soma cada copo até bater 100%.",
+    watch: [["peso","Peso (kg)"],["meta","Meta (ml)"],["consumido","Bebido (ml)"],["copo","Último copo (ml)"]],
     nodes: [
-      { type: "input", text: "Ler pesoKg", note: "Personaliza a meta (> 0)",
+      { type: "input", text: "Ler pesoKg (> 0)", note: "Lê o peso corporal validando valor positivo",
         ask: [{ key: "peso", label: "Seu peso (kg)", kind: "number", def: 60, auto: [60],
                 validate: val => (!Number.isFinite(val) || val <= 0) ? "Informe um peso maior que 0." : null }],
-        run: v => `Leu o peso: ${v.peso} kg.` },
-      { type: "assign", text: "meta = pesoKg × 35 ml, consumido = 0", note: "35 ml por quilo",
-        run: v => { v.meta = Math.round(v.peso * 35); v.consumido = 0; return `Calculou a meta: ${v.peso} × 35 = ${v.meta} ml.`; } },
-      { type: "while", text: "consumido < meta", note: "Acompanha o dia",
+        run: v => `Leu peso corporal: ${v.peso} kg.` },
+      { type: "assign", text: "metaMl = pesoKg × 35, consumidoMl = 0", note: "Calcula a meta diária e zera o consumo",
+        run: v => { v.meta = Math.round(v.peso * 35); v.consumido = 0; return `Calculou metaMl = ${v.meta} ml e consumidoMl = 0.`; } },
+      { type: "output", text: "Mostrar metaMl na tela", note: "Informa ao usuário quanto deve beber no dia",
+        run: v => `Mostrou meta do dia: ${v.meta} ml.` },
+      { type: "while", text: "consumidoMl < metaMl", note: "Repete enquanto ainda faltar água para a meta",
         cond: v => v.consumido < v.meta,
-        say: (v, ok) => ok ? `Bebeu ${v.consumido} de ${v.meta} ml. Falta? Sim → registra mais.` : "Bateu a meta → sai da repetição." },
-      { type: "input", text: "Ler copo (> 0) e somar ao consumido", inLoop: true, note: "Cada copo bebido",
+        say: (v, ok) => ok ? `Bebeu ${v.consumido} de ${v.meta} ml → aguarda próximo copo.` : `Atingiu ${v.consumido} ml (≥ ${v.meta} ml) → sai do laço!` },
+      { type: "input", text: "Ler copoMl (> 0)", inLoop: true, note: "Lê a quantidade ingerida agora",
         ask: [{ key: "copo", label: "Quanto bebeu agora? (ml)", kind: "number", def: 700, auto: [700, 700, 700],
                 validate: val => (!Number.isFinite(val) || val <= 0) ? "Informe uma quantidade maior que 0 ml." : null }],
-        run: v => { v.consumido += Number(v.copo); return `Somou ${v.copo} ml. Total: ${v.consumido} ml.`; } },
-      { type: "output", text: 'Mostrar "Meta batida! 💧"', note: "Comemora 100%",
-        run: v => `Mostrou: "Meta batida! 💧" (${v.consumido} ml).` }
+        run: v => `Leu copo de ${v.copo} ml.` },
+      { type: "assign", text: "consumidoMl = consumidoMl + copoMl", inLoop: true, note: "Acumula o volume bebido na memória",
+        run: v => { v.consumido += Number(v.copo); return `Somou ao total: consumidoMl = ${v.consumido} ml.`; } },
+      { type: "output", text: 'Mostrar "🎉 Meta diária batida!"', note: "Exibe conquista ao atingir 100%",
+        run: v => `Mostrou: "🎉 Meta diária batida!" (${v.consumido} ml).` }
     ]
   },
 
   vazio: {
     icon: "✏️", name: "Começar do zero", level: "Livre", theme: "flowgorithm",
     title: "Meu aplicativo",
-    desc: "Desenhe a sua própria lógica, bloco por bloco.",
+    desc: "Monte sua própria lógica com sugestões e revisão automática de furos.",
     watch: [], nodes: []
   }
 };
@@ -880,15 +923,34 @@ function pill(x, y, label, ok) {
   const bg = ok ? "#dcfce7" : "#ffe4e6", fg = ok ? "#166534" : "#9f1239", bd = ok ? "#86efac" : "#fda4af";
   return `<g transform="translate(${x - w / 2},${y - 10})"><rect width="${w}" height="20" rx="10" fill="${bg}" stroke="${bd}"/><text x="${w / 2}" y="14" text-anchor="middle" font-size="11.5" font-weight="700" fill="${fg}">${label}</text></g>`;
 }
-function arrow(x1, y1, x2, y2) { return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>`; }
-function path(pts, extra) { return `<polyline points="${pts}" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)" ${extra || ""}/>`; }
+function arrow(x1, y1, x2, y2) { return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#475569" stroke-width="1.8" stroke-linecap="round" marker-end="url(#arr)"/>`; }
+function orthoPath(coords, withArrow = true) {
+  if (coords.length < 2) return "";
+  let d = `M ${coords[0][0]} ${coords[0][1]}`;
+  for (let k = 1; k < coords.length - 1; k++) {
+    const [x0, y0] = coords[k - 1], [x1, y1] = coords[k], [x2, y2] = coords[k + 1];
+    const d1 = Math.hypot(x1 - x0, y1 - y0), d2 = Math.hypot(x2 - x1, y2 - y1);
+    const r = Math.min(9, d1 / 2, d2 / 2);
+    if (r < 1) { d += ` L ${x1} ${y1}`; continue; }
+    const bx = x1 - ((x1 - x0) / d1) * r, by = y1 - ((y1 - y0) / d1) * r;
+    const ax = x1 + ((x2 - x1) / d2) * r, ay = y1 + ((y2 - y1) / d2) * r;
+    d += ` L ${bx.toFixed(1)} ${by.toFixed(1)} Q ${x1} ${y1} ${ax.toFixed(1)} ${ay.toFixed(1)}`;
+  }
+  const [xn, yn] = coords[coords.length - 1];
+  d += ` L ${xn} ${yn}`;
+  return `<path d="${d}" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${withArrow ? ' marker-end="url(#arr)"' : ""}/>`;
+}
+function path(pts) {
+  const coords = pts.trim().split(/\s+/).map(p => p.split(",").map(Number));
+  return orthoPath(coords, true);
+}
 
 function shapeSvg(type, cx, top, lines, sw, w, h) {
   const s = SHAPES[type];
-  if (type === "assign") return `<rect x="${cx - w / 2}" y="${top}" width="${w}" height="${h}" rx="3" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>` + textEl(lines, cx, top + h / 2, 12.5);
+  if (type === "assign") return `<rect filter="url(#cardShadow)" x="${cx - w / 2}" y="${top}" width="${w}" height="${h}" rx="6" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>` + textEl(lines, cx, top + h / 2, 12.5);
   if (type === "input" || type === "output") {
-    const k = 12, x = cx - w / 2;
-    return `<polygon points="${x + k},${top} ${x + w},${top} ${x + w - k},${top + h} ${x},${top + h}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>` + textEl(lines, cx, top + h / 2, 12.5);
+    const k = 11, x = cx - w / 2;
+    return `<polygon filter="url(#cardShadow)" points="${x + k},${top} ${x + w},${top} ${x + w - k},${top + h} ${x},${top + h}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>` + textEl(lines, cx, top + h / 2, 12.5);
   }
   return "";
 }
@@ -905,6 +967,7 @@ function bodyEnd(w) { let e = w; for (let j = w + 1; j < nodes.length && nodes[j
 
 function render() {
   renderFlow();
+  renderCoach();
   renderVars();
   renderLog();
   document.getElementById("emptyState").classList.toggle("hidden", nodes.length > 0);
@@ -916,10 +979,10 @@ function renderFlow() {
   const ext = (a, b) => { minX = Math.min(minX, a); maxX = Math.max(maxX, b); };
   const out = [];
   const hasLoopBody = nodes.some((n, i) => n.type === "while" && bodyEnd(i) > i);
-  const mainX = 0, loopX = hasLoopBody ? 330 : 0;
-  let y = 20;
+  const mainX = 0, loopX = hasLoopBody ? 275 : 0;
+  let y = 18;
 
-  const terminal = (label, cy) => { ext(mainX - 60, mainX + 60); return `<rect x="${mainX - 60}" y="${cy}" width="120" height="34" rx="17" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/><text x="${mainX}" y="${cy + 22}" text-anchor="middle" font-size="13.5" font-weight="700" fill="#2e1065">${label}</text>`; };
+  const terminal = (label, cy) => { ext(mainX - 58, mainX + 58); return `<rect filter="url(#cardShadow)" x="${mainX - 58}" y="${cy}" width="116" height="34" rx="17" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/><text x="${mainX}" y="${cy + 22}" text-anchor="middle" font-size="13" font-weight="700" fill="#2e1065">${label}</text>`; };
   out.push(terminal("Início", y)); y += 34;
 
   const nodeAttrs = (i, cls) => {
@@ -931,31 +994,30 @@ function renderFlow() {
   let i = 0;
   while (i < nodes.length) {
     const n = nodes[i];
-    const sw = (i === sel || i === sim.active) ? 2.6 : 1.6;
+    const sw = (i === sel || i === sim.active) ? 2.5 : 1.6;
 
     if (n.type === "while") {
-      out.push(arrow(mainX, y, mainX, y + 20)); y += 22;
-      const lines = wrap(n.text, 24), bs = boxSize(lines, 170, 230), w = bs.w, h = Math.max(42, bs.h), tip = 18;
+      out.push(arrow(mainX, y, mainX, y + 18)); y += 20;
+      const lines = wrap(n.text, 24), bs = boxSize(lines, 168, 224), w = bs.w, h = Math.max(42, bs.h), tip = 17;
       const x = mainX - w / 2, s = SHAPES.while;
       ext(x, x + w);
-      out.push(`<g ${nodeAttrs(i)}><polygon points="${x + tip},${y} ${x + w - tip},${y} ${x + w},${y + h / 2} ${x + w - tip},${y + h} ${x + tip},${y + h} ${x},${y + h / 2}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>${textEl(lines, mainX, y + h / 2, 12.5, 600)}</g>`);
+      out.push(`<g ${nodeAttrs(i)}><polygon filter="url(#cardShadow)" points="${x + tip},${y} ${x + w - tip},${y} ${x + w},${y + h / 2} ${x + w - tip},${y + h} ${x + tip},${y + h} ${x},${y + h / 2}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>${textEl(lines, mainX, y + h / 2, 12.5, 600)}</g>`);
       const hexTop = y, hexBottom = y + h;
       const end = bodyEnd(i);
       if (end > i) {
-        // Ramo SIM: vai para a coluna da direita
-        out.push(path(`${x + w},${hexTop + h / 2} ${loopX},${hexTop + h / 2} ${loopX},${hexTop + h + 18}`));
+        out.push(orthoPath([[x + w, hexTop + h / 2], [loopX, hexTop + h / 2], [loopX, hexTop + h + 16]], true));
         out.push(pill((x + w + loopX) / 2, hexTop + h / 2 - 14, "✓ Repete", true));
-        let ly = hexTop + h + 20;
+        let ly = hexTop + h + 18;
         for (let j = i + 1; j <= end; j++) {
           const r = drawNode(j, loopX, ly, ext, nodeAttrs);
           out.push(r.svg); ly = r.bottom;
-          if (j < end) { out.push(arrow(loopX, ly, loopX, ly + 18)); ly += 20; }
+          if (j < end) { out.push(arrow(loopX, ly, loopX, ly + 16)); ly += 18; }
         }
-        const back = ly + 20;
-        out.push(path(`${loopX},${ly} ${loopX},${back} ${mainX + 22},${back} ${mainX + 22},${hexBottom + 3}`));
-        y = back + 18;
+        const back = ly + 18;
+        out.push(orthoPath([[loopX, ly], [loopX, back], [mainX + 22, back], [mainX + 22, hexBottom + 3]], true));
+        y = back + 16;
         out.push(arrow(mainX, hexBottom, mainX, y));
-        out.push(pill(mainX - 40, hexBottom + 18, "✗ Sai", false));
+        out.push(pill(mainX - 38, hexBottom + 18, "✗ Sai", false));
         i = end + 1;
       } else {
         y = hexBottom;
@@ -964,34 +1026,37 @@ function renderFlow() {
       continue;
     }
 
-    out.push(arrow(mainX, y, mainX, y + 20)); y += 22;
+    out.push(arrow(mainX, y, mainX, y + 18)); y += 20;
     const r = drawNode(i, mainX, y, ext, nodeAttrs);
     out.push(r.svg); y = r.bottom;
     i++;
   }
 
-  out.push(arrow(mainX, y, mainX, y + 20)); y += 22;
+  out.push(arrow(mainX, y, mainX, y + 18)); y += 20;
   out.push(terminal("Fim", y)); y += 34;
 
-  const pad = 30;
+  const pad = 28;
   if (minX > maxX) { minX = -100; maxX = 100; }
   svgW = Math.round(maxX - minX + pad * 2);
   svgH = Math.round(y + pad);
   svg.setAttribute("width", svgW);
   svg.setAttribute("height", svgH);
   svg.setAttribute("viewBox", `${minX - pad} 0 ${svgW} ${svgH}`);
-  svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#334155"/></marker></defs>` + out.join("");
+  svg.innerHTML = `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto-start-reverse"><path d="M0 1.2 L9.5 5 L0 8.8 z" fill="#475569"/></marker>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="126%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/></filter>
+  </defs>` + out.join("");
   document.getElementById("canvas").classList.toggle("dim-others", sel >= 0);
 }
 
 function drawNode(i, cx, top, ext, nodeAttrs) {
   const n = nodes[i];
-  const sw = (i === sel || i === sim.active) ? 2.6 : 1.6;
+  const sw = (i === sel || i === sim.active) ? 2.5 : 1.6;
 
   if (n.type === "if" && n.cases) {
     const s = SHAPES.if;
-    const dw = 166, dh = 46, gapY = 24;
-    const bw = 200, rx = cx + dw / 2 + 56 + bw / 2, railX = rx + bw / 2 + 22;
+    const dw = 154, dh = 44, gapY = 20;
+    const bw = 188, rx = cx + dw / 2 + 52 + bw / 2, railX = rx + bw / 2 + 18;
     const isAct = i === sim.active && sim.branch && typeof sim.branch === "object";
     const mIdx = isAct ? sim.branch.matched : -1;
     let curY = top;
@@ -1000,8 +1065,8 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
 
     n.cases.forEach((c, k) => {
       const mid = curY + dh / 2;
-      const cl = wrap(c.cond, 20), al = wrap(c.action, 25);
-      const ah = al.length > 1 ? 44 : 36;
+      const cl = wrap(c.cond, 19), al = wrap(c.action, 24);
+      const ah = al.length > 1 ? 42 : 34;
       const rowTested = isAct && (mIdx === "else" || k <= mIdx);
       const rowMatched = isAct && mIdx === k;
       const dCls = isAct ? (rowTested ? "branch-on" : "branch-off") : "";
@@ -1010,28 +1075,28 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
 
       pieces.push(`
         <g class="${dCls}">
-          <polygon points="${cx},${curY} ${cx + dw / 2},${mid} ${cx},${curY + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>
-          ${textEl(cl, cx, mid, 12, 600)}
+          <polygon filter="url(#cardShadow)" points="${cx},${curY} ${cx + dw / 2},${mid} ${cx},${curY + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+          ${textEl(cl, cx, mid, 11.8, 600)}
         </g>
         <g class="${aCls}">
           ${arrow(cx + dw / 2, mid, rx - bw / 2 - 2, mid)}
-          ${pill(cx + dw / 2 + 28, mid - 13, "✓ Sim", true)}
+          ${pill(cx + dw / 2 + 26, mid - 13, "✓ Sim", true)}
           ${shapeSvg(aType, rx, mid - ah / 2, al, 1.4, bw, ah)}
-          <line x1="${rx + bw / 2}" y1="${mid}" x2="${railX}" y2="${mid}" stroke="#334155" stroke-width="1.8"/>
+          <line x1="${rx + bw / 2}" y1="${mid}" x2="${railX}" y2="${mid}" stroke="#475569" stroke-width="1.8"/>
         </g>
         <g class="${isAct && rowTested && !rowMatched ? "branch-on" : (isAct ? "branch-off" : "")}">
           ${arrow(cx, curY + dh, cx, curY + dh + gapY - 2)}
-          ${pill(cx - 34, curY + dh + gapY / 2, "✗ Não", false)}
+          ${pill(cx - 32, curY + dh + gapY / 2, "✗ Não", false)}
         </g>
       `);
       joinYs.push(mid);
       curY += dh + gapY;
     });
 
-    const el = wrap(n.elseText || 'Mostrar "Padrão"', 26);
-    const eb = boxSize(el, 175, 220), eh = eb.h;
+    const el = wrap(n.elseText || 'Mostrar "Padrão"', 25);
+    const eb = boxSize(el, 168, 210), eh = eb.h;
     const elseCls = isAct ? (mIdx === "else" ? "branch-on" : "branch-off") : "";
-    const mergeY = curY + eh + 20;
+    const mergeY = curY + eh + 18;
 
     pieces.push(`
       <g class="${elseCls}">
@@ -1039,9 +1104,9 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
         ${arrow(cx, curY + eh, cx, mergeY - 7)}
       </g>
       <g class="${isAct && mIdx !== "else" ? "branch-on" : (isAct ? "branch-off" : "")}">
-        <polyline points="${railX},${joinYs[0]} ${railX},${mergeY} ${cx + 8},${mergeY}" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>
+        ${orthoPath([[railX, joinYs[0]], [railX, mergeY], [cx + 8, mergeY]], true)}
       </g>
-      <circle cx="${cx}" cy="${mergeY}" r="6" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
+      <circle cx="${cx}" cy="${mergeY}" r="5.5" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
     `);
 
     ext(Math.min(cx - dw / 2, cx - eb.w / 2), railX + 10);
@@ -1050,12 +1115,12 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
 
   if (n.type === "if") {
     const lines = wrap(n.text, 22), longest = Math.max(...lines.map(l => l.length));
-    const dw = Math.max(170, Math.min(250, longest * 7.4 + 70)), dh = lines.length > 1 ? 70 : 60;
-    const mid = top + dh / 2, off = Math.max(140, dw / 2 + 40);
+    const dw = Math.max(164, Math.min(238, longest * 7.2 + 64)), dh = lines.length > 1 ? 66 : 56;
+    const mid = top + dh / 2, off = Math.max(132, dw / 2 + 36);
     const lx = cx - off, rx = cx + off;
     const tl = wrap(n.trueText || "Sim", 22), fl = wrap(n.falseText || "Não", 22);
-    const tb = boxSize(tl, 150, 190), fb = boxSize(fl, 150, 190);
-    const boxTop = top + dh + 14, bh = Math.max(tb.h, fb.h), merge = boxTop + bh + 22;
+    const tb = boxSize(tl, 146, 188), fb = boxSize(fl, 146, 188);
+    const boxTop = top + dh + 12, bh = Math.max(tb.h, fb.h), merge = boxTop + bh + 20;
     ext(lx - fb.w / 2, rx + tb.w / 2);
     ext(cx - dw / 2, cx + dw / 2);
 
@@ -1067,25 +1132,25 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
     const svg = `
       <g ${nodeAttrs(i, isAct ? " has-branch" : "")}>
         <g class="${fCls}">
-          ${path(`${cx - dw / 2},${mid} ${lx},${mid} ${lx},${boxTop - 2}`)}
+          ${orthoPath([[cx - dw / 2, mid], [lx, mid], [lx, boxTop - 2]], true)}
           ${shapeSvg(branchType(n.falseText), lx, boxTop, fl, 1.4, fb.w, bh)}
-          ${path(`${lx},${boxTop + bh} ${lx},${merge} ${cx - 8},${merge}`)}
+          ${orthoPath([[lx, boxTop + bh], [lx, merge], [cx - 8, merge]], true)}
           ${pill((cx - dw / 2 + lx) / 2, mid - 14, "✗ Não", false)}
         </g>
         <g class="${tCls}">
-          ${path(`${cx + dw / 2},${mid} ${rx},${mid} ${rx},${boxTop - 2}`)}
+          ${orthoPath([[cx + dw / 2, mid], [rx, mid], [rx, boxTop - 2]], true)}
           ${shapeSvg(branchType(n.trueText), rx, boxTop, tl, 1.4, tb.w, bh)}
-          ${path(`${rx},${boxTop + bh} ${rx},${merge} ${cx + 8},${merge}`)}
+          ${orthoPath([[rx, boxTop + bh], [rx, merge], [cx + 8, merge]], true)}
           ${pill((cx + dw / 2 + rx) / 2, mid - 14, "✓ Sim", true)}
         </g>
-        <polygon class="${isAct ? "branch-on" : ""}" points="${cx},${top} ${cx + dw / 2},${mid} ${cx},${top + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>
-        ${textEl(lines, cx, mid, 12.5, 600)}
-        <circle cx="${cx}" cy="${merge}" r="6" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
+        <polygon filter="url(#cardShadow)" class="${isAct ? "branch-on" : ""}" points="${cx},${top} ${cx + dw / 2},${mid} ${cx},${top + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
+        ${textEl(lines, cx, mid, 12.2, 600)}
+        <circle cx="${cx}" cy="${merge}" r="5.5" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
       </g>`;
     return { svg, bottom: merge + 6 };
   }
 
-  const lines = wrap(n.text, 30), bs = boxSize(lines, 170, 260);
+  const lines = wrap(n.text, 30), bs = boxSize(lines, 168, 256);
   ext(cx - bs.w / 2, cx + bs.w / 2);
   return { svg: `<g ${nodeAttrs(i)}>${shapeSvg(n.type, cx, top, lines, sw, bs.w, bs.h)}</g>`, bottom: top + bs.h };
 }
@@ -1122,10 +1187,10 @@ function zoomBy(d, cx, cy) {
 function fitView() {
   const c = document.getElementById("canvas");
   const vw = c.clientWidth, vh = c.clientHeight;
-  const availW = vw - 90, availH = vh - 156;
-  pz = +Math.max(0.35, Math.min(1.1, availW / svgW, availH / svgH)).toFixed(2);
-  px = Math.round(70 + (availW - svgW * pz) / 2);
-  py = Math.round(52 + Math.max(0, (availH - svgH * pz) / 2));
+  const availW = vw - 95, availH = vh - 78;
+  pz = +Math.max(0.38, Math.min(1.12, availW / svgW, availH / svgH)).toFixed(2);
+  px = Math.round(68 + (availW - svgW * pz) / 2);
+  py = Math.round(50 + Math.max(0, (availH - svgH * pz) / 2));
   applyView();
 }
 const isBg = t => t.id === "canvas" || t.id === "stage" || t.id === "flowSvg";
@@ -1236,6 +1301,7 @@ function edSave() {
   if (!document.getElementById("edLoopWrap").classList.contains("hidden")) n.inLoop = document.getElementById("edLoop").checked;
   n.edited = true;
   renderFlow();
+  renderCoach();
 }
 function edCaseSave(idx, field, val) {
   const n = nodes[sel]; if (!n || !n.cases) return;
@@ -1243,6 +1309,226 @@ function edCaseSave(idx, field, val) {
   else n.cases[idx][field] = val;
   n.edited = true;
   renderFlow();
+  renderCoach();
+}
+function quickStart(type) {
+  const starter = {
+    assign: { type: "assign", text: "pontos = 0", note: "Prepara o valor inicial na memória", edited: true, inLoop: false },
+    input:  { type: "input",  text: "Ler valor", note: "Pergunta um dado ao usuário", edited: true, inLoop: false },
+    output: { type: "output", text: 'Mostrar "Bem-vindo!"', note: "Mensagem inicial na tela", edited: true, inLoop: false }
+  }[type];
+  nodes.push(starter);
+  simReset();
+  openEditor(0);
+  setTimeout(fitView, 20);
+}
+
+// ============================================================================
+// ASSISTENTE DE LÓGICA E SUGESTÕES (Especialmente ao criar do zero)
+// ============================================================================
+let coachFixes = [];
+function analyzeLogic() {
+  const issues = [];
+  const nextSteps = [];
+  coachFixes = [];
+  const regFix = fn => { coachFixes.push(fn); return coachFixes.length - 1; };
+
+  if (!nodes.length) {
+    return { issues, nextSteps, empty: true };
+  }
+
+  // 1. Começou direto com pergunta (if/while) sem ter dados antes
+  if (nodes[0].type === "if" || nodes[0].type === "while") {
+    const m = /^\s*([a-zA-ZÀ-ú_]\w*)/.exec(nodes[0].text || "");
+    const v = (m && !/^(se|enquanto)$/i.test(m[1])) ? m[1] : "valor";
+    issues.push({
+      level: "warn",
+      msg: `Bloco 1: você começou com uma condição (\`${nodes[0].text}\`) antes de ler ou iniciar \`${v}\`.`,
+      actions: [
+        { label: `+ Ler ${v} no início`, id: regFix(() => { nodes.unshift({ type: "input", text: `Ler ${v}`, note: "Recebe o dado antes de testar", inLoop: false, edited: true }); simReset(); setTimeout(fitView, 20); }) },
+        { label: `+ Iniciar ${v} = 0`, id: regFix(() => { nodes.unshift({ type: "assign", text: `${v} = 0`, note: "Inicia a variável na memória", inLoop: false, edited: true }); simReset(); setTimeout(fitView, 20); }) }
+      ]
+    });
+  }
+
+  nodes.forEach((n, i) => {
+    const txt = (n.text || "").trim();
+
+    // 2. Bloco de Variável usado para Mostrar ou Ler, ou sem sinal de '='
+    if (n.type === "assign") {
+      if (/^mostrar\b/i.test(txt)) {
+        issues.push({
+          level: "warn",
+          msg: `Bloco ${i + 1}: \`${txt}\` exibe na tela, mas está num bloco de Guardar valor (amarelo).`,
+          actions: [{ label: "Trocar para Mostrar (verde)", id: regFix(() => { nodes[i].type = "output"; simReset(); }) }]
+        });
+      } else if (/^ler\b/i.test(txt)) {
+        issues.push({
+          level: "warn",
+          msg: `Bloco ${i + 1}: \`${txt}\` pede um dado, mas está num bloco de Guardar valor (amarelo).`,
+          actions: [{ label: "Trocar para Perguntar (azul)", id: regFix(() => { nodes[i].type = "input"; simReset(); }) }]
+        });
+      } else if (!txt.includes("=")) {
+        const cleanVar = (txt.match(/[a-zA-ZÀ-ú_]\w*/) || ["total"])[0];
+        issues.push({
+          level: "warn",
+          msg: `Bloco ${i + 1}: falta o sinal \`=\` para guardar na memória (ex.: \`${cleanVar} = 0\`).`,
+          actions: [{ label: `Corrigir: ${cleanVar} = 0`, id: regFix(() => { nodes[i].text = `${cleanVar} = 0`; nodes[i].edited = true; simReset(); }) }]
+        });
+      }
+    }
+
+    // 3. Bloco de Entrada sem 'Ler'
+    if (n.type === "input" && !/^ler\b/i.test(txt)) {
+      const cleanVar = (txt.match(/[a-zA-ZÀ-ú_]\w*/) || ["resposta"])[0];
+      issues.push({
+        level: "tip",
+        msg: `Bloco ${i + 1}: comece com \`Ler ${cleanVar}\` para indicar em qual gaveta guardar a resposta.`,
+        actions: [{ label: `Usar "Ler ${cleanVar}"`, id: regFix(() => { nodes[i].text = `Ler ${cleanVar}`; nodes[i].edited = true; simReset(); }) }]
+      });
+    }
+
+    // 4. Decisão incompleta ou com Sim == Não
+    if (n.type === "if" && !n.cases) {
+      const t = (n.trueText || "").trim(), f = (n.falseText || "").trim();
+      if (!t || !f || t.toLowerCase() === f.toLowerCase()) {
+        issues.push({
+          level: "warn",
+          msg: `Bloco ${i + 1}: os caminhos Sim e Não da decisão estão iguais ou vazios.`,
+          actions: [{ label: "Editar decisão", id: regFix(() => openEditor(i)) }]
+        });
+      }
+    }
+
+    // 5. Laço Enquanto vazio ou com risco de Laço Infinito
+    if (n.type === "while") {
+      const end = bodyEnd(i);
+      const m = /^\s*([a-zA-ZÀ-ú_]\w*)/.exec(txt);
+      const loopVar = m ? m[1] : "contador";
+      if (end === i) {
+        const hasNext = i + 1 < nodes.length && nodes[i + 1].type !== "while";
+        issues.push({
+          level: "warn",
+          msg: `Bloco ${i + 1}: a repetição \`${txt}\` não tem nenhum passo marcado dentro dela.`,
+          actions: hasNext
+            ? [{ label: `Colocar bloco ${i + 2} no laço`, id: regFix(() => { nodes[i + 1].inLoop = true; nodes[i + 1].edited = true; simReset(); setTimeout(fitView, 20); }) }]
+            : [{ label: `+ Adicionar passo no laço`, id: regFix(() => { nodes.splice(i + 1, 0, { type: "input", text: `Ler ${loopVar}`, note: "Atualiza valor na repetição", inLoop: true, edited: true }); simReset(); setTimeout(fitView, 20); }) }]
+        });
+      } else {
+        // Verifica se algum bloco dentro do corpo altera ou lê loopVar
+        let updated = false;
+        const reVar = new RegExp("\\b" + loopVar.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+        for (let j = i + 1; j <= end; j++) {
+          const bn = nodes[j];
+          if (bn.type === "input" && reVar.test(bn.text)) updated = true;
+          if (bn.type === "assign" && reVar.test(bn.text.split("=")[0] || "")) updated = true;
+          if (bn.type === "if") {
+            const branchTxt = bn.cases ? bn.cases.map(c => c.action).join(" ") : `${bn.trueText} ${bn.falseText}`;
+            if ((reVar.test(branchTxt) && branchTxt.includes("=")) || /encerrar/i.test(branchTxt)) updated = true;
+          }
+        }
+        if (!updated) {
+          issues.push({
+            level: "warn",
+            msg: `Risco de laço infinito (bloco ${i + 1}): \`${txt}\` repete, mas nada dentro do laço altera \`${loopVar}\`.`,
+            actions: [
+              { label: `+ Somar ${loopVar} + 1`, id: regFix(() => { nodes.splice(end + 1, 0, { type: "assign", text: `${loopVar} = ${loopVar} + 1`, note: "Avança o laço para evitar repetição infinita", inLoop: true, edited: true }); simReset(); setTimeout(fitView, 20); }) },
+              { label: `+ Ler ${loopVar} no laço`, id: regFix(() => { nodes.splice(i + 1, 0, { type: "input", text: `Ler ${loopVar}`, note: "Lê novo valor a cada repetição", inLoop: true, edited: true }); simReset(); setTimeout(fitView, 20); }) }
+            ]
+          });
+        }
+      }
+    }
+  });
+
+  // 6. Fluxo sem nenhuma saída na tela (Mostrar)
+  const hasAnyOutput = nodes.some(n => n.type === "output" || (n.type === "if" && (
+    (n.cases && n.cases.some(c => /mostrar/i.test(c.action))) || /mostrar/i.test(`${n.trueText || ""} ${n.falseText || ""} ${n.elseText || ""}`)
+  )));
+  if (!hasAnyOutput) {
+    issues.push({
+      level: "tip",
+      msg: "Falta exibir o resultado: adicione um bloco Mostrar para o usuário ver a resposta na tela.",
+      actions: [{ label: "+ Mostrar resultado no final", id: regFix(() => { nodes.push({ type: "output", text: 'Mostrar "Resultado final"', note: "Exibe a saída na tela", inLoop: false, edited: true }); simReset(); setTimeout(fitView, 20); }) }]
+    });
+  }
+
+  // 7. Sugestões contextuais para continuar montando (quando criando do zero ou editando)
+  const last = nodes[nodes.length - 1];
+  const isCustom = presetKey === "vazio" || nodes.some(n => n.edited);
+  if (isCustom && last) {
+    if (last.type === "assign") {
+      const lv = ((last.text.split("=")[0] || "").trim().match(/[a-zA-ZÀ-ú_]\w*/) || ["valor"])[0];
+      nextSteps.push({ label: "🎤 + Perguntar ao usuário", id: regFix(() => addSuggested({ type: "input", text: "Ler entradaUsuario", note: "Recebe dado do usuário" })) });
+      nextSteps.push({ label: `🚦 + Decidir com ${lv}`, id: regFix(() => addSuggested({ type: "if", text: `${lv} > 10`, trueText: 'Mostrar "Acima"', falseText: 'Mostrar "Abaixo"', note: "Toma decisão com o cálculo" })) });
+    } else if (last.type === "input") {
+      const iv = varName(last.text);
+      nextSteps.push({ label: `🚦 + Validar/Decidir (${iv})`, id: regFix(() => addSuggested({ type: "if", text: `${iv} >= 10`, trueText: 'Mostrar "Aprovado"', falseText: 'Mostrar "Tente novamente"', note: "Avalia o valor digitado" })) });
+      nextSteps.push({ label: `📦 + Calcular com ${iv}`, id: regFix(() => addSuggested({ type: "assign", text: `resultado = ${iv} * 2`, note: "Processa o dado lido" })) });
+    } else if (last.type === "if") {
+      nextSteps.push({ label: "📢 + Mostrar resumo final", id: regFix(() => addSuggested({ type: "output", text: 'Mostrar "Concluído!"', note: "Encerra mostrando o resultado" })) });
+    } else if (last.type === "output" && nodes.length === 1) {
+      nextSteps.push({ label: "🎤 + Perguntar um dado", id: regFix(() => addSuggested({ type: "input", text: "Ler palpite", note: "Lê resposta do usuário" })) });
+    }
+  }
+
+  return { issues, nextSteps, empty: false };
+}
+
+function addSuggested(obj) {
+  const prev = nodes[nodes.length - 1];
+  const inLoop = !!prev && obj.type !== "while" && (prev.type === "while" || prev.inLoop);
+  nodes.push(Object.assign({ inLoop, edited: true }, obj));
+  simReset();
+  openEditor(nodes.length - 1);
+  setTimeout(fitView, 20);
+}
+
+function applyCoachFix(id) {
+  if (coachFixes[id]) coachFixes[id]();
+}
+
+function renderCoach() {
+  const box = document.getElementById("coachBox");
+  if (!box) return;
+  const res = analyzeLogic();
+
+  if (res.empty) {
+    box.className = "rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1.5";
+    box.innerHTML = `<p class="text-xs font-bold text-amber-900">🧭 Assistente de Lógica ativo</p>
+      <p class="text-xs text-amber-900/90 leading-snug">Escolha seu 1º bloco no quadro central. Conforme você montar, vou sugerir os próximos passos e avisar se houver furos (como repetição infinita ou falta de saída).</p>`;
+    return;
+  }
+
+  if (res.issues.length > 0) {
+    box.className = "rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2";
+    box.innerHTML = `<div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-950">💡 Revisão de lógica (${res.issues.length} ${res.issues.length === 1 ? "ponto" : "pontos"})</span>
+      </div>` +
+      res.issues.slice(0, 3).map(it => `
+        <div class="bg-white/90 border border-amber-200 rounded-lg p-2 space-y-1.5">
+          <p class="text-xs text-slate-800 leading-snug">${it.level === "warn" ? "⚠️" : "💡"} ${esc(it.msg)}</p>
+          <div class="flex flex-wrap gap-1">
+            ${it.actions.map(a => `<button type="button" onclick="applyCoachFix(${a.id})" class="px-2 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">${esc(a.label)}</button>`).join("")}
+          </div>
+        </div>`).join("");
+    return;
+  }
+
+  if (res.nextSteps.length > 0) {
+    box.className = "rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5 space-y-2";
+    box.innerHTML = `<div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-900">✅ Lógica sem furos até aqui!</span>
+        <span class="text-[11px] text-emerald-700 font-semibold">Sugestões:</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        ${res.nextSteps.map(s => `<button type="button" onclick="applyCoachFix(${s.id})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold cursor-pointer">${esc(s.label)}</button>`).join("")}
+      </div>`;
+    return;
+  }
+
+  box.className = "rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 flex items-center justify-between";
+  box.innerHTML = `<span class="text-xs font-bold text-emerald-900">✅ Fluxo consistente e sem furos lógicos</span><span class="text-xs text-emerald-700">${nodes.length} blocos</span>`;
 }
 function addBlock(type) {
   const at = sel >= 0 ? sel + 1 : nodes.length;
@@ -1279,13 +1565,15 @@ function varName(text) { const m = /ler\s+([\wÀ-ú]+)/i.exec(text || ""); retur
 
 function simReset() {
   simStop();
+  sim.autoResume = false;
   Object.assign(sim, { pc: null, v: {}, log: [], active: -1, branch: null, waiting: false, iters: {}, autoIdx: {}, done: false });
   document.getElementById("simInputBox").classList.add("hidden");
+  document.getElementById("simAutoPausedTag").classList.add("hidden");
   setPill("Parado", "bg-slate-100 text-slate-600");
   render();
 }
 function simStop() { if (sim.timer) { clearInterval(sim.timer); sim.timer = null; } }
-function setPill(t, cls) { const p = document.getElementById("simPill"); p.textContent = t; p.className = "text-xs px-2 py-1 rounded-full font-bold " + cls; }
+function setPill(t, cls) { const p = document.getElementById("simPill"); p.textContent = t; p.className = "text-xs px-2.5 py-1 rounded-full font-bold shrink-0 " + cls; }
 function say(i, text, icon) { sim.log.push({ i, text, icon }); }
 
 function nextPc(i) {
@@ -1295,10 +1583,14 @@ function nextPc(i) {
 }
 
 function simStep(fromAuto) {
-  if (!fromAuto) simStop();
+  if (!fromAuto) { simStop(); sim.autoResume = false; }
   if (sel >= 0) closeEditor();
   if (!nodes.length) return;
-  if (sim.waiting) { if (fromAuto) simSubmit(true); else document.querySelector("#simInputFields input, #simInputFields select, #simInputFields button")?.focus(); return; }
+  if (sim.waiting) {
+    simStop();
+    document.querySelector("#simInputFields input, #simInputFields select, #simInputFields button")?.focus();
+    return;
+  }
   if (sim.done) simReset();
   if (sim.pc === null) { sim.pc = 0; say(-1, "O programa começou.", "🚪"); }
   if (sim.pc >= nodes.length) { finish(); return; }
@@ -1317,6 +1609,8 @@ function simStep(fromAuto) {
     say(i, msg, "🔄");
     sim.pc = ok ? i + 1 : end + 1;
   } else if (n.type === "input") {
+    // Pausa sempre que precisar de entrada do usuário!
+    simStop();
     askInput(i, generic);
     render();
     return;
@@ -1356,7 +1650,8 @@ function askInput(i, generic) {
   const n = nodes[i], v = sim.v;
   const fields = generic ? [{ key: varName(n.text), label: n.text, kind: "text", def: "" }] : n.ask;
   sim.waiting = { i, fields, generic };
-  setPill("Esperando você", "bg-indigo-100 text-indigo-800");
+  setPill(sim.autoResume ? "Pausado p/ entrada" : "Esperando você", "bg-indigo-100 text-indigo-800");
+  document.getElementById("simAutoPausedTag").classList.toggle("hidden", !sim.autoResume);
   const box = document.getElementById("simInputFields");
   box.innerHTML = fields.map((f, k) => {
     const label = typeof f.label === "function" ? f.label(v) : f.label;
@@ -1379,7 +1674,7 @@ function askInput(i, generic) {
   }).join("");
   document.getElementById("simInputErr").classList.add("hidden");
   document.getElementById("simInputBox").classList.remove("hidden");
-  setTimeout(() => { const el = box.querySelector("input"); if (el && !sim.timer) { el.focus(); el.select && el.select(); } }, 30);
+  setTimeout(() => { const el = box.querySelector("input"); if (el) { el.focus(); el.select && el.select(); } }, 30);
 }
 function bump(id, d) { const el = document.getElementById(id); el.value = (Number(el.value) || 0) + d; }
 
@@ -1407,24 +1702,42 @@ function simSubmit(auto) {
   Object.assign(v, pending);
   sim.waiting = false;
   document.getElementById("simInputBox").classList.add("hidden");
+  document.getElementById("simAutoPausedTag").classList.add("hidden");
   const msg = w.generic ? `Leu: ${w.fields.map(f => f.key + " = " + v[f.key]).join(", ")}` : n.run(v);
   say(w.i, msg, "🎤");
   sim.pc = nextPc(w.i);
   setPill(`Passo ${sim.log.length}`, "bg-emerald-100 text-emerald-800");
   if (sim.pc >= nodes.length) { render(); finish(); return; }
   render();
+  // Se estava em modo "⏩ Rodar", retoma automaticamente até o próximo input ou o fim!
+  if (sim.autoResume && !auto) {
+    sim.timer = setInterval(() => { simStep(true); if (sim.done) simStop(); }, 750);
+  }
 }
 
 function finish() {
   simStop();
+  sim.autoResume = false;
   sim.done = true; sim.active = -1; sim.branch = null;
   say(-1, "O programa terminou. 🏁", "🏁");
   setPill("Terminou ✓", "bg-blue-100 text-blue-800");
   render();
 }
 function simAuto() {
-  simReset();
-  sim.timer = setInterval(() => { simStep(true); if (sim.done) simStop(); }, 900);
+  if (!nodes.length) return;
+  if (sim.waiting) {
+    sim.autoResume = true;
+    document.getElementById("simAutoPausedTag").classList.remove("hidden");
+    setPill("Pausado p/ entrada", "bg-indigo-100 text-indigo-800");
+    document.querySelector("#simInputFields input, #simInputFields select, #simInputFields button")?.focus();
+    return;
+  }
+  if (sim.done || sim.pc === null) simReset();
+  sim.autoResume = true;
+  simStep(true);
+  if (!sim.waiting && !sim.done) {
+    sim.timer = setInterval(() => { simStep(true); if (sim.done) simStop(); }, 750);
+  }
 }
 
 let lastVars = {};
@@ -1450,7 +1763,7 @@ function renderVars() {
 function renderLog() {
   const box = document.getElementById("logBox");
   if (!sim.log.length) {
-    box.innerHTML = `<li class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">Clique em <strong>▶ Próximo passo</strong> na barra de baixo do desenho para ver o programa funcionando, um bloco por vez.</li>`;
+    box.innerHTML = `<li class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 leading-relaxed">Clique em <strong>▶ Próximo passo</strong> ou <strong>⏩ Rodar</strong> logo acima para executar o fluxograma. Sempre que houver entrada de dados, ele pausa para você responder!</li>`;
     return;
   }
   const items = sim.log.slice(-7);
@@ -1636,7 +1949,7 @@ function labReset() { labSecret = Math.floor(Math.random() * 100) + 1; labTries 
 // ============================================================================
 const TOUR = [
   { step: 1, target: "#galleryGrid", text: "Escolha um problema. Cada cartão abre um fluxograma pronto que você pode mudar." },
-  { step: 2, target: "#btnNext", text: "Clique em ▶ Próximo passo para ver o programa rodar, um bloco por vez. Clique num bloco para editá-lo." },
+  { step: 2, target: "#btnNext", text: "Clique em ▶ Próximo passo (ou ⏩ Rodar, que pausa sozinho quando pedir dados). Clique num bloco do desenho para editá-lo." },
   { step: 2, target: "#btnGoAI", text: "Quando gostar do resultado, leve para a IA: escolha o estilo e copie o texto pronto." }
 ];
 let tourIdx = -1;
