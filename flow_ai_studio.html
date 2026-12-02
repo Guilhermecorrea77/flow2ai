@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flow2AI — Fluxograma Visual e Gerador de Contexto para IA</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    /* Layout sem barra de rolagem geral em telas grandes */
+    @media (min-width: 1024px) {
+      body { overflow: hidden; }
+      .app-frame { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+      .app-main { flex: 1; min-height: 0; overflow: hidden; }
+    }
+
+    /* Ocultar barras de rolagem secundárias preservando usabilidade quando necessário */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Correção de UX para campos numéricos: sem setinhas brancas nativas */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    /* Botões táteis 48x48px exclusivos para iPad / Tablet (768px–1024px) */
+    .ipad-stepper-btn {
+      display: none;
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+      min-height: 48px;
+      border-radius: 10px;
+      font-size: 22px;
+      font-weight: 700;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid #6366f1;
+      background: #4f46e5;
+      color: #ffffff;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .ipad-stepper-btn:active { transform: scale(0.95); background: #4338ca; }
+    @media (min-width: 768px) and (max-width: 1024px) {
+      .ipad-stepper-btn { display: inline-flex; }
+    }
+    .force-ipad-mode .ipad-stepper-btn { display: inline-flex !important; }
+    .force-desktop-mode .ipad-stepper-btn,
+    .force-mobile-mode .ipad-stepper-btn { display: none !important; }
+
+    /* Superfície do Canvas estilo FigJam / Flowgorithm sem scrollbars */
+    .canvas-viewport {
+      position: relative;
+      overflow: hidden;
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+      background-size: 20px 20px;
+      user-select: none;
+      outline: none;
+    }
+    .canvas-viewport.cursor-select { cursor: default; }
+    .canvas-viewport.cursor-hand { cursor: grab; }
+    .canvas-viewport.cursor-grabbing { cursor: grabbing !important; }
+
+    /* Blocos do SVG */
+    .svg-node {
+      transition: filter 0.15s ease, opacity 0.15s ease;
+    }
+    .cursor-select .svg-node { cursor: pointer; }
+    .cursor-hand .svg-node { cursor: grab; }
+    .cursor-grabbing .svg-node { cursor: grabbing; }
+
+    .cursor-select .svg-node:hover {
+      filter: brightness(0.97) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
+    }
+    .svg-node-selected {
+      filter: drop-shadow(0 0 0 2px #2563eb) drop-shadow(0 4px 10px rgba(37, 99, 235, 0.35));
+    }
+    .svg-node-active {
+      filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.95));
+    }
+
+    /* Flutuadores internos do Canvas (HUD) */
+    .hud-glass {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Chips de Exemplos */
+    .example-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      transition: all 0.15s ease;
+    }
+    .example-chip:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+    .example-chip.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+    }
+
+    /* Botões de Ferramenta do Canvas */
+    .canvas-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .canvas-tool-btn:hover { background: #f1f5f9; color: #0f172a; }
+    .canvas-tool-btn.active {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #93c5fd;
+    }
+
+    /* Botões de Inserir Bloco */
+    .add-block-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e293b;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      text-align: left;
+    }
+    .add-block-pill:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+      transform: translateX(2px);
+    }
+
+    /* Chips de Tema Visual */
+    .theme-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .theme-chip:hover { border-color: #94a3b8; background: #ffffff; }
+    .theme-chip.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1e40af;
+      box-shadow: 0 0 0 1px #2563eb;
+    }
+
+    /* Animação suave do Editor Contextual */
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .editor-popover { animation: popIn 0.16s ease-out; }
+  </style>
+</head>
+<body>
+
+  <div class="app-frame p-2.5 md:p-3 gap-2.5">
+
+    <!-- =================================================================== -->
+    <!-- BARRA SUPERIOR COMPACTA + NAVEGAÇÃO PRINCIPAL                       -->
+    <!-- =================================================================== -->
+    <header class="bg-white border border-slate-300 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+          F2
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm md:text-base font-bold text-slate-900 leading-tight">Estúdio Flow2AI</h1>
+            <span class="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+              Fluxograma &rarr; Especificação .MD
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden md:block">Desenhe a lógica visualmente, teste passo a passo e gere seu <code class="text-slate-700">DESIGN.md</code>, <code class="text-slate-700">GEMINI.md</code> ou <code class="text-slate-700">CLAUDE.md</code></p>
+        </div>
+      </div>
+
+      <!-- Abas Principais -->
+      <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200" aria-label="Abas do estúdio">
+        <button type="button" onclick="switchView('studio')" id="nav-studio" class="px-3 py-1.5 rounded-md text-xs font-bold bg-white text-slate-900 shadow-xs cursor-pointer">
+          1. Estúdio &amp; Gerador .MD
+        </button>
+        <button type="button" onclick="switchView('uxlab')" id="nav-uxlab" class="px-3 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+          2. Laboratório UX (PC / iPad / Celular)
+        </button>
+        <button type="button" onclick="switchView('guide')" id="nav-guide" class="px-3 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+          3. Por que criar .MD? &amp; Metáforas
+        </button>
+      </nav>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- ABA 1: ESTÚDIO VISUAL + GERADOR DE .MD                              -->
+    <!-- =================================================================== -->
+    <main id="view-studio" class="app-main flex flex-col gap-2.5">
+
+      <!-- FAIXA DE EXEMPLOS VISÍVEIS (Ninguém mais perde os exemplos!) -->
+      <section class="bg-white border border-slate-300 rounded-xl px-3 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0" aria-label="Galeria de Exemplos de Fluxogramas">
+        <span class="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
+          <span>📂 Exemplos:</span>
+        </span>
+        <div id="examplesBar" class="flex items-center gap-1.5"></div>
+      </section>
+
+      <!-- ÁREA CENTRAL DIVIDIDA: CANVAS INTERATIVO (7.5) + GERADOR .MD (4.5) -->
+      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+
+        <!-- =============================================================== -->
+        <!-- COLUNA ESQUERDA: CANVAS ACESSÍVEL SEM SCROLLBAR (7 COLUNAS)     -->
+        <!-- =============================================================== -->
+        <div id="canvasViewport"
+             tabindex="0"
+             role="application"
+             aria-label="Canvas interativo do fluxograma. Use V para selecionar, H ou Espaço para mover a tela, setas para navegar entre blocos e Enter para editar."
+             class="lg:col-span-7 canvas-viewport cursor-select border border-slate-300 rounded-xl min-h-[480px] lg:min-h-0"
+             onmousedown="onCanvasMouseDown(event)"
+             onmousemove="onCanvasMouseMove(event)"
+             onmouseup="onCanvasMouseUp(event)"
+             onmouseleave="onCanvasMouseUp(event)"
+             onwheel="onCanvasWheel(event)"
+             onkeydown="onCanvasKeyDown(event)">
+
+          <!-- 1. BARRA SUPERIOR FLUTUANTE DO CANVAS: MODO (SELECIONAR / MÃOZINHA) + SIMULADOR -->
+          <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+
+            <!-- Seletor de Ferramenta de Acessibilidade: Selecionar vs Mãozinha -->
+            <div class="hud-glass rounded-xl p-1 flex items-center gap-1 pointer-events-auto" role="toolbar" aria-label="Ferramentas de interação do canvas">
+              <button type="button" id="toolSelectBtn" onclick="setCanvasTool('select')" class="canvas-tool-btn active" title="Modo Selecionar (Tecla V): Clique em um bloco para editar">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 11-7 2 4 7-3 1.5-4-7-6 5.5z"/></svg>
+                <span>Selecionar</span>
+                <kbd class="text-[10px] px-1 bg-slate-200/80 rounded text-slate-600">V</kbd>
+              </button>
+              <button type="button" id="toolHandBtn" onclick="setCanvasTool('hand')" class="canvas-tool-btn" title="Modo Mãozinha (Tecla H ou segure Espaço): Arraste o fluxograma livremente">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v6M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                <span>Mãozinha</span>
+                <kbd class="text-[10px] px-1 bg-slate-200/80 rounded text-slate-600">H</kbd>
+              </button>
+            </div>
+
+            <!-- Controles de Execução Passo a Passo -->
+            <div class="hud-glass rounded-xl p-1 flex items-center gap-1 pointer-events-auto">
+              <button type="button" onclick="startOrStepSim()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer flex items-center gap-1" title="Executar um passo do fluxograma">
+                <span>▶ Passo</span>
+              </button>
+              <button type="button" onclick="autoRunSim()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer" title="Executar todos os passos automaticamente">
+                <span>⏩ Rodar</span>
+              </button>
+              <button type="button" onclick="resetSim()" class="px-2 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer" title="Reiniciar simulação">
+                <span>⏹</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. PALETA ESQUERDA CLARA: "+ ADICIONAR BLOCO AO FLUXO" -->
+          <aside class="absolute left-3 top-16 z-20 hud-glass rounded-xl p-2 w-40 space-y-1.5 pointer-events-auto" aria-label="Adicionar novo bloco ao fluxograma">
+            <div class="px-1 pt-0.5 pb-1 border-b border-slate-200 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">+ Novo Bloco</span>
+              <span class="text-xs text-slate-400" title="Adiciona logo abaixo do bloco selecionado">↓</span>
+            </div>
+            <button type="button" onclick="insertBlock('assign')" class="add-block-pill" title="Inserir bloco de Variável ou Cálculo">
+              <span class="w-4 h-3 rounded-xs shrink-0" style="background:#f7f7d4;border:1.5px solid #8c8c5a;"></span>
+              <span>+ Variável</span>
+            </button>
+            <button type="button" onclick="insertBlock('input')" class="add-block-pill" title="Inserir bloco de Entrada de dados (Ler)">
+              <span class="w-4 h-3 shrink-0 -skew-x-12" style="background:#d4eaf7;border:1.5px solid #5a7a8c;"></span>
+              <span>+ Entrada</span>
+            </button>
+            <button type="button" onclick="insertBlock('output')" class="add-block-pill" title="Inserir bloco de Saída na tela (Mostrar)">
+              <span class="w-4 h-3 shrink-0 -skew-x-12" style="background:#d8f8d8;border:1.5px solid #5a8c5a;"></span>
+              <span>+ Saída</span>
+            </button>
+            <button type="button" onclick="insertBlock('while')" class="add-block-pill" title="Inserir bloco de Repetição (Enquanto)">
+              <span class="w-4 h-3 rounded-sm shrink-0" style="background:#f5e1b8;border:1.5px solid #8c734b;"></span>
+              <span>+ Laço</span>
+            </button>
+            <button type="button" onclick="insertBlock('if')" class="add-block-pill" title="Inserir bloco de Decisão (Se / Senão)">
+              <span class="w-3 h-3 rotate-45 shrink-0 ml-0.5 mr-0.5" style="background:#f5d8d8;border:1.5px solid #8c5a5a;"></span>
+              <span>+ Decisão</span>
+            </button>
+            <div class="pt-1 border-t border-slate-200 text-xs text-slate-500 px-1 leading-snug">
+              💡 Clique num bloco do desenho para editá-lo.
+            </div>
+          </aside>
+
+          <!-- 3. CAMADA DO SVG COM PAN & ZOOM SUAVE (SEM SCROLLBAR) -->
+          <div id="panZoomStage" style="transform-origin: 0 0; will-change: transform;" class="w-full h-full flex items-start justify-center pt-14">
+            <svg id="flowSvg" width="500" height="540" viewBox="0 0 500 540" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+
+          <!-- 4. EDITOR DE BLOCO FLUTUANTE (SÓ ABRE QUANDO CLICA EM UM BLOCO!) -->
+          <div id="blockEditorPopover"
+               class="hidden editor-popover absolute top-16 right-3 z-30 w-72 hud-glass rounded-xl p-3.5 space-y-2.5 pointer-events-auto border-blue-300 shadow-lg"
+               onmousedown="event.stopPropagation()">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+              <div>
+                <span class="text-xs font-bold text-blue-700 block">✏️ Editar Bloco</span>
+                <span id="editorTypeBadge" class="text-xs text-slate-500 font-medium">Variável</span>
+              </div>
+              <button type="button" onclick="closeBlockEditor()" class="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs flex items-center justify-center cursor-pointer" title="Fechar editor (Esc)">
+                ✕
+              </button>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Regra / Expressão do Bloco:</label>
+              <input id="editorMainInput" type="text" oninput="saveNodeEdits()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono text-slate-900 focus:outline-none focus:border-blue-600" />
+            </div>
+
+            <div id="editorIfBranches" class="hidden space-y-2">
+              <div>
+                <label class="block text-xs font-bold text-emerald-700 mb-0.5">Se Verdadeiro (Direita):</label>
+                <input id="editorTrueInput" type="text" oninput="saveNodeEdits()" class="w-full px-2 py-1 text-xs bg-emerald-50/50 border border-emerald-300 rounded-lg font-mono text-slate-900" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-rose-700 mb-0.5">Se Falso (Esquerda):</label>
+                <input id="editorFalseInput" type="text" oninput="saveNodeEdits()" class="w-full px-2 py-1 text-xs bg-rose-50/50 border border-rose-300 rounded-lg font-mono text-slate-900" />
+              </div>
+            </div>
+
+            <div id="editorLoopToggleWrap">
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium cursor-pointer">
+                <input id="editorInLoopCheckbox" type="checkbox" onchange="saveNodeEdits()" class="rounded border-slate-300" />
+                <span>Dentro do Laço <code class="bg-slate-100 px-1 rounded">Enquanto</code></span>
+              </label>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-0.5">Observação para o .MD:</label>
+              <input id="editorNoteInput" type="text" oninput="saveNodeEdits()" class="w-full px-2.5 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-800" placeholder="O que este passo faz?" />
+            </div>
+
+            <div id="editorMetaphorCard" class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-snug"></div>
+
+            <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="moveNode(-1)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer" title="Mover para cima">&uarr; Subir</button>
+                <button type="button" onclick="moveNode(1)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer" title="Mover para baixo">&darr; Descer</button>
+              </div>
+              <button type="button" onclick="removeSelectedNode()" class="px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">
+                🗑 Excluir
+              </button>
+            </div>
+          </div>
+
+          <!-- 5. CONSOLE FLUTUANTE DE SIMULAÇÃO (CANTO INFERIOR ESQUERDO DO CANVAS) -->
+          <div id="simHudCard" class="absolute bottom-3 left-3 z-20 max-w-sm hud-glass rounded-xl p-2.5 pointer-events-auto space-y-2" onmousedown="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs font-bold text-slate-700 flex items-center gap-1">🔍 Memória &amp; Saída</span>
+              <span id="simStatusPill" class="text-xs px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600">Pronto</span>
+            </div>
+            <div id="simConsoleBox" class="text-xs text-slate-700 font-medium leading-snug">
+              Clique em <strong>▶ Passo</strong> acima para ver o fluxograma funcionando.
+            </div>
+            <div id="watchInlineBar" class="hidden text-xs font-mono bg-slate-900 text-emerald-400 px-2.5 py-1.5 rounded-lg"></div>
+
+            <!-- Input interativo durante a simulação -->
+            <div id="simInteractiveInputBox" class="hidden pt-1 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span id="simInputPromptLabel" class="text-xs font-bold text-indigo-700">Digite um valor:</span>
+                <button type="button" onclick="toggleSimIpadPreview()" id="btnToggleIpadSim" class="text-xs px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold cursor-pointer">
+                  📱 Modo iPad
+                </button>
+              </div>
+              <div id="simInputRow" class="flex items-center gap-1.5">
+                <button type="button" onclick="adjustSimInput(-1)" class="ipad-stepper-btn" style="width:40px;height:40px;min-width:40px;min-height:40px;font-size:18px;">−</button>
+                <input id="simUserValueInput" type="number" inputmode="numeric" value="45"
+                       class="w-24 h-10 px-2 rounded-lg border-2 border-indigo-500 font-mono font-bold text-sm text-center focus:outline-none"
+                       onkeydown="if(event.key==='Enter') confirmSimInput()" />
+                <button type="button" onclick="adjustSimInput(1)" class="ipad-stepper-btn" style="width:40px;height:40px;min-width:40px;min-height:40px;font-size:18px;">+</button>
+                <button type="button" onclick="confirmSimInput()" class="h-10 px-3 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer">
+                  Enviar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. LUPA / CONTROLE DE ZOOM DENTRO DO CANVAS (CANTO INFERIOR DIREITO) -->
+          <div class="absolute bottom-3 right-3 z-20 hud-glass rounded-xl p-1 flex items-center gap-0.5 pointer-events-auto" role="group" aria-label="Controles de Lupa e Zoom do Canvas" onmousedown="event.stopPropagation()">
+            <button type="button" onclick="zoomCanvas(-0.12)" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="Afastar lupa (Diminuir Zoom)">
+              🔍−
+            </button>
+            <button type="button" onclick="fitCanvasToView()" id="zoomPercentBtn" class="px-2 h-8 rounded-lg hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer" title="Clique para centralizar e ajustar à tela (Tecla F)">
+              100%
+            </button>
+            <button type="button" onclick="zoomCanvas(0.12)" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="Aproximar lupa (Aumentar Zoom)">
+              🔍+
+            </button>
+            <div class="w-px h-4 bg-slate-300 mx-0.5"></div>
+            <button type="button" onclick="fitCanvasToView()" class="px-2 h-8 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer" title="Ajustar fluxograma inteiro na tela (Tecla F)">
+              ⊡ Ajustar
+            </button>
+          </div>
+
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- COLUNA DIREITA: TEMAS VISUAIS + GERADOR DE .MD (5 COLUNAS)      -->
+        <!-- =============================================================== -->
+        <div class="lg:col-span-5 bg-white border border-slate-300 rounded-xl p-3.5 flex flex-col justify-between min-h-0 overflow-hidden">
+
+          <div class="space-y-2.5 shrink-0">
+            <!-- Cabeçalho + Ações de Copiar/Baixar -->
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Gerador de Especificação (<code class="text-blue-700">.MD</code>)</h2>
+                <p class="text-xs text-slate-500">Converte o fluxograma + tema escolhido em instruções prontas</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="copyGeneratedMd()" id="btnCopyMd" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer">
+                  📋 Copiar .MD
+                </button>
+                <button type="button" onclick="downloadGeneratedMd()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer" title="Baixar arquivo .md">
+                  ⬇
+                </button>
+              </div>
+            </div>
+
+            <!-- Nome do Projeto -->
+            <div class="flex items-center gap-2">
+              <label for="projectTitleInput" class="text-xs font-bold text-slate-600 shrink-0">Projeto:</label>
+              <input id="projectTitleInput" type="text" value="Jogo Quente ou Frio (1 a 100)" oninput="updateMarkdownPreview()" class="flex-1 px-2.5 py-1 text-xs border border-slate-300 rounded-lg font-semibold text-slate-800 focus:outline-none focus:border-blue-600" />
+            </div>
+
+            <!-- Seletor Visual de 8 Temas -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-bold text-slate-600">🎨 Escolha o Tema Visual (<code class="text-xs">DESIGN.md</code>):</span>
+                <span id="activeThemeLabel" class="text-xs font-semibold text-blue-700">Noite Índigo</span>
+              </div>
+              <div id="themesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+            </div>
+
+            <!-- Seletor de Arquivo Gerado -->
+            <div class="flex items-center gap-1 pt-1 border-b border-slate-200 pb-2">
+              <button type="button" onclick="setMdMode('DESIGN.md')" id="md-mode-DESIGN.md" class="md-tab active">DESIGN.md</button>
+              <button type="button" onclick="setMdMode('GEMINI.md')" id="md-mode-GEMINI.md" class="md-tab">GEMINI.md</button>
+              <button type="button" onclick="setMdMode('CLAUDE.md')" id="md-mode-CLAUDE.md" class="md-tab">CLAUDE.md</button>
+              <button type="button" onclick="setMdMode('COMBO')" id="md-mode-COMBO" class="md-tab">🚀 Prompt Completo</button>
+            </div>
+          </div>
+
+          <!-- Área do Markdown (Flexível para ocupar o espaço restante sem estourar a tela) -->
+          <div class="flex-1 min-h-0 my-2 flex flex-col">
+            <textarea id="mdResultArea" readonly
+                      class="w-full flex-1 min-h-[200px] p-3 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 font-mono text-xs leading-relaxed focus:outline-none resize-none no-scrollbar"></textarea>
+          </div>
+
+          <!-- Rodapé Informativo Curto -->
+          <div class="flex items-center justify-between text-xs text-slate-500 shrink-0">
+            <span id="mdFooterHint">💡 Salve na pasta do projeto para guiar a IA automaticamente.</span>
+            <span id="copyFeedbackMsg" class="font-bold text-emerald-600"></span>
+          </div>
+
+        </div>
+
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- ABA 2: LABORATÓRIO DE UX (COMPUTADOR vs IPAD vs CELULAR)            -->
+    <!-- =================================================================== -->
+    <section id="view-uxlab" class="hidden app-main overflow-y-auto no-scrollbar">
+      <div class="bg-white border border-slate-300 rounded-xl p-5 space-y-4">
+        <div class="border-b border-slate-200 pb-3">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">Estudo de Caso Prático</span>
+          <h2 class="text-lg font-bold text-slate-900 mt-1">Por que especificamos detalhes de interface no <code class="text-blue-700">DESIGN.md</code>?</h2>
+          <p class="text-xs text-slate-600 mt-0.5">Veja na prática o problema clássico das setinhas nativas do <code class="bg-slate-100 px-1 rounded">&lt;input type="number"&gt;</code> e como adaptamos para cada dispositivo.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Problema sem DESIGN.md -->
+          <div class="lg:col-span-5 p-4 rounded-xl border-2 border-rose-300 bg-rose-50/40 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase text-rose-700">❌ Sem DESIGN.md</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900 font-semibold">Setinha Nativa Quebrada</span>
+            </div>
+            <div class="p-4 rounded-xl bg-[#181b28] border border-slate-700 flex items-center gap-3">
+              <div class="flex-1 flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#090d16] border-2 border-indigo-500/80">
+                <span class="text-slate-400 text-sm">42</span>
+                <span class="inline-flex flex-col items-center justify-center bg-white text-slate-600 px-1 py-0.5 text-xs leading-none rounded-xs border border-slate-300 select-none">
+                  <span>▲</span><span>▼</span>
+                </span>
+              </div>
+              <button type="button" class="px-4 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Enviar</button>
+            </div>
+            <ul class="text-xs text-rose-900 space-y-1 list-disc pl-4">
+              <li><strong>Computador:</strong> Polui o campo sem necessidade (o usuário digita no teclado).</li>
+              <li><strong>iPad / Tablet:</strong> Minúsculo demais para acertar com a ponta do dedo.</li>
+              <li><strong>Celular:</strong> Desperdício de espaço horizontal (o teclado numérico já abre sozinho).</li>
+            </ul>
+          </div>
+
+          <!-- Solução com DESIGN.md -->
+          <div class="lg:col-span-7 p-4 rounded-xl border-2 border-emerald-400 bg-emerald-50/30 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase text-emerald-800">✅ Com DESIGN.md — Jogue e alterne o dispositivo:</span>
+              <div class="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-300">
+                <button type="button" onclick="setDevicePreview('desktop')" id="dev-btn-desktop" class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-600 text-white cursor-pointer">💻 Computador</button>
+                <button type="button" onclick="setDevicePreview('ipad')" id="dev-btn-ipad" class="px-2.5 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">📱 iPad (48px p/ Dedo)</button>
+                <button type="button" onclick="setDevicePreview('mobile')" id="dev-btn-mobile" class="px-2.5 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">📱 Celular</button>
+              </div>
+            </div>
+
+            <div id="deviceRuleExplanation" class="p-2.5 rounded-lg bg-white border border-emerald-200 text-xs text-slate-700">
+              💻 <strong>Computador (&gt; 1024px):</strong> Campo limpo sem setas nativas nem botões extras. Digitação rápida no teclado.
+            </div>
+
+            <div id="liveGameContainer" class="force-desktop-mode p-4 rounded-2xl bg-[#181b28] text-white border border-slate-700 space-y-3 shadow-md">
+              <div class="flex items-center justify-between">
+                <h4 class="text-sm font-bold text-white">🔥 Jogo Quente ou Frio (1 a 100)</h4>
+                <button type="button" onclick="resetLiveGame()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-600 cursor-pointer">
+                  🔄 Novo Número
+                </button>
+              </div>
+
+              <div id="liveGameFeedback" style="background:#1e293b;border:1px solid #334155;" class="p-3 rounded-xl text-center font-bold text-sm text-slate-200">
+                🎯 Chute um número de 1 a 100 para testar!
+              </div>
+
+              <div class="flex items-center gap-2.5">
+                <button type="button" onclick="stepLiveGuess(-1)" class="ipad-stepper-btn">−</button>
+                <input id="liveGuessInput" type="number" inputmode="numeric" min="1" max="100" placeholder="Digite de 1 a 100..."
+                       style="background:#090d16;color:#ffffff;border:2px solid #6366f1;height:48px;"
+                       class="flex-1 px-4 rounded-xl text-base font-bold focus:outline-none"
+                       onkeydown="if(event.key==='Enter') playLiveTurn()" />
+                <button type="button" onclick="stepLiveGuess(1)" class="ipad-stepper-btn">+</button>
+                <button type="button" onclick="playLiveTurn()" style="height:48px;background:#5b54f6;color:#ffffff;" class="px-5 rounded-xl font-bold text-sm hover:opacity-95 cursor-pointer">
+                  Enviar
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span id="liveAttemptsText">Tentativas: 0</span>
+                <span>🔥 Muito Quente (&le;5) • ☀️ Quente (&le;15) • ❄️ Frio (&le;30) • 🥶 Muito Frio (&gt;30)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- ABA 3: POR QUE CRIAR UM .MD? + METÁFORAS DO JARGÃO                  -->
+    <!-- =================================================================== -->
+    <section id="view-guide" class="hidden app-main overflow-y-auto no-scrollbar">
+      <div class="bg-white border border-slate-300 rounded-xl p-5 space-y-5">
+
+        <!-- Resposta Direta: Por que criar um .MD? -->
+        <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+          <h2 class="text-base font-bold text-blue-950">🧭 Por que devo criar um arquivo <code>.md</code> (<code>DESIGN.md</code>, <code>GEMINI.md</code>, <code>CLAUDE.md</code>) em vez de só pedir no chat?</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+            <div class="bg-white p-3 rounded-lg border border-blue-100 text-xs text-slate-700 leading-relaxed">
+              <strong class="text-blue-900 block mb-1">1. Memória que não se perde</strong>
+              Em conversas longas no chat, a IA esquece regras antigas. Já o arquivo <code>.md</code> salvo no projeto é lido em <strong>toda tarefa</strong>, mantendo a IA fiel ao seu fluxograma.
+            </div>
+            <div class="bg-white p-3 rounded-lg border border-blue-100 text-xs text-slate-700 leading-relaxed">
+              <strong class="text-blue-900 block mb-1">2. Lógica separada do Visual</strong>
+              O <code>GEMINI.md</code> / <code>CLAUDE.md</code> cuida de <strong>como funciona</strong> (regras e cálculos). O <code>DESIGN.md</code> cuida de <strong>como parece</strong> (temas, cores e botões táteis).
+            </div>
+            <div class="bg-white p-3 rounded-lg border border-blue-100 text-xs text-slate-700 leading-relaxed">
+              <strong class="text-blue-900 block mb-1">3. Fácil de atualizar e reutilizar</strong>
+              Mudou de ideia sobre uma regra ou tema? Basta ajustar no fluxograma e copiar o <code>.md</code> atualizado, sem precisar explicar o projeto inteiro do zero!
+            </div>
+          </div>
+        </div>
+
+        <!-- Cards de Metáforas -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 mb-3">🧠 As 5 Formas do Fluxograma Explicadas com Metáforas</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <span style="background:#e8d5f5;border:1px solid #7a5c91;color:#2e1065;" class="px-2 py-0.5 rounded-full text-xs font-bold inline-block">Pílula • Início / Fim</span>
+              <p class="text-xs text-slate-700"><strong>🚪 Porta da Loja:</strong> Marca exatamente onde o programa abre e onde encerra.</p>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <span style="background:#f7f7d4;border:1px solid #8c8c5a;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Retângulo • Variável</span>
+              <p class="text-xs text-slate-700"><strong>📦 Gaveta com Etiqueta:</strong> Guarda valores na memória, como <code>secreto</code> ou <code>pontos</code>.</p>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <span style="background:#d4eaf7;border:1px solid #5a7a8c;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Paralelogramo • Ler/Mostrar</span>
+              <p class="text-xs text-slate-700"><strong>🎤 Ouvido e Voz:</strong> Azul escuta o usuário (<code>Ler</code>); verde responde na tela (<code>Mostrar</code>).</p>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <span style="background:#f5e1b8;border:1px solid #8c734b;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Hexágono • Laço</span>
+              <p class="text-xs text-slate-700"><strong>🔄 Esconde-Esconde:</strong> Repete as etapas enquanto a condição ainda for verdadeira.</p>
+            </div>
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <span style="background:#f5d8d8;border:1px solid #8c5a5a;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Losango • Decisão</span>
+              <p class="text-xs text-slate-700"><strong>🚦 Bifurcação:</strong> Faz uma pergunta e escolhe entre o caminho Verdadeiro ou Falso.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CATÁLOGO DE 8 EXEMPLOS VISÍVEIS E PRÁTICOS
+    // =========================================================================
+    const PRESETS = {
+      quente_frio: {
+        icon: "🔥",
+        shortName: "Quente ou Frio",
+        title: "Jogo Quente ou Frio (1 a 100)",
+        theme: "indigo_night",
+        nodes: [
+          { id: "n1", type: "assign", text: "secreto = aleatorio(100) + 1",            inLoop: false, note: "Sorteia um número secreto inteiro entre 1 e 100" },
+          { id: "n2", type: "output", text: "Mostrar \"Adivinhe de 1 a 100\"",         inLoop: false, note: "Convite inicial na tela" },
+          { id: "n3", type: "while",  text: "palpite != secreto",                      inLoop: false, note: "Enquanto não acertar o número secreto, repete o turno" },
+          { id: "n4", type: "input",  text: "Ler palpite",                             inLoop: true,  note: "Lê o número do jogador" },
+          { id: "n5", type: "assign", text: "diferenca = distancia(secreto, palpite)", inLoop: true,  note: "Calcula quão perto o palpite chegou do segredo" },
+          { id: "n6", type: "if",     text: "diferenca <= 15",                         inLoop: true,  trueText: "🔥 Muito Quente (<=5) / ☀️ Quente", falseText: "❄️ Frio (<=30) / 🥶 Muito Frio", note: "Dá dica de temperatura conforme a proximidade" },
+          { id: "n7", type: "output", text: "Mostrar \"🎉 Você Acertou!\"",            inLoop: false, note: "Exibe tela de vitória e total de tentativas" }
+        ]
+      },
+      desconto: {
+        icon: "🛒",
+        shortName: "Cupom & Frete",
+        title: "Calculadora de Cupom VIP e Frete Grátis",
+        theme: "linear_minimal",
+        nodes: [
+          { id: "d1", type: "input",  text: "Ler valorCompra, clienteVIP",    inLoop: false, note: "Recebe o valor do carrinho e se possui assinatura VIP" },
+          { id: "d2", type: "if",     text: "clienteVIP == Verdadeiro",       inLoop: false, trueText: "desconto = 15%", falseText: "desconto = 0%", note: "Aplica 15% de desconto imediato para VIPs" },
+          { id: "d3", type: "assign", text: "subtotal = valorCompra - desconto", inLoop: false, note: "Atualiza o valor com desconto" },
+          { id: "d4", type: "if",     text: "subtotal >= 150",                inLoop: false, trueText: "Mostrar \"Frete Grátis\"", falseText: "subtotal = subtotal + 20", note: "Compras a partir de R$ 150 ganham frete grátis" },
+          { id: "d5", type: "output", text: "Mostrar Resumo e Total",         inLoop: false, note: "Exibe economia obtida e valor final" }
+        ]
+      },
+      triagem: {
+        icon: "🤖",
+        shortName: "Triagem com IA",
+        title: "Central de Triagem de Chamados com IA",
+        theme: "glass_modern",
+        nodes: [
+          { id: "t1", type: "input",  text: "Ler relatoCliente",              inLoop: false, note: "Caixa de texto onde o cliente relata o ocorrido" },
+          { id: "t2", type: "assign", text: "analise = classificarUrgencia()", inLoop: false, note: "Identifica categoria, sentimento e grau de risco" },
+          { id: "t3", type: "if",     text: "urgencia == \"ALTA\"",           inLoop: false, trueText: "Prioridade Crítica", falseText: "Atendimento Padrão", note: "Separa incidentes urgentes de dúvidas rápidas" },
+          { id: "t4", type: "output", text: "Mostrar Etiqueta + Resposta",    inLoop: false, note: "Gera sugestão de resposta pronta para revisão" }
+        ]
+      },
+      quiz: {
+        icon: "🧠",
+        shortName: "Quiz Estudos",
+        title: "Quiz Interativo com Placar e Feedback",
+        theme: "duolingo_pop",
+        nodes: [
+          { id: "q1", type: "assign", text: "pontos = 0",                     inLoop: false, note: "Inicia o placar zerado" },
+          { id: "q2", type: "while",  text: "restamPerguntas",                inLoop: false, note: "Percorre todas as questões da rodada" },
+          { id: "q3", type: "input",  text: "Ler alternativaEscolhida",       inLoop: true,  note: "Jogador clica em uma das opções" },
+          { id: "q4", type: "if",     text: "alternativa == correta",         inLoop: true,  trueText: "pontos = pontos + 10", falseText: "Mostrar Explicação", note: "Pontua acertos e ensina na hora em caso de erro" },
+          { id: "q5", type: "output", text: "Mostrar Medalha e Pontos",       inLoop: false, note: "Resumo de desempenho no final" }
+        ]
+      },
+      emprestimo: {
+        icon: "💰",
+        shortName: "Empréstimo",
+        title: "Simulador de Aprovação de Crédito (Regra dos 30%)",
+        theme: "editorial_warm",
+        nodes: [
+          { id: "e1", type: "input",  text: "Ler rendaMensal, valorParcela",  inLoop: false, note: "Usuário informa renda líquida e parcela desejada" },
+          { id: "e2", type: "assign", text: "limite = rendaMensal * 0.30",    inLoop: false, note: "Calcula o teto saudável de 30% da renda" },
+          { id: "e3", type: "if",     text: "valorParcela <= limite",         inLoop: false, trueText: "Mostrar \"Crédito Aprovado\"", falseText: "Sugerir Mais Parcelas", note: "Aprova se couber no bolso ou sugere ajuste" },
+          { id: "e4", type: "output", text: "Mostrar Gráfico de Renda",       inLoop: false, note: "Barra visual mostrando comprometimento da renda" }
+        ]
+      },
+      login: {
+        icon: "🔐",
+        shortName: "Login Seguro",
+        title: "Validador de Senha com Limite de 3 Tentativas",
+        theme: "neobrutal",
+        nodes: [
+          { id: "l1", type: "assign", text: "erros = 0",                      inLoop: false, note: "Zera contador de falhas de autenticação" },
+          { id: "l2", type: "while",  text: "erros < 3 E naoAutenticado",     inLoop: false, note: "Permite tentar enquanto não estourar 3 erros" },
+          { id: "l3", type: "input",  text: "Ler senhaDigitada",              inLoop: true,  note: "Campo de senha com botão mostrar/ocultar" },
+          { id: "l4", type: "if",     text: "senhaDigitada == senhaCorreta",  inLoop: true,  trueText: "Liberar Painel", falseText: "erros = erros + 1", note: "Valida credencial ou incrementa alerta de tentativa" },
+          { id: "l5", type: "output", text: "Mostrar Status do Acesso",       inLoop: false, note: "Exibe Boas-vindas ou tela de Conta Bloqueada" }
+        ]
+      },
+      pomodoro: {
+        icon: "🍅",
+        shortName: "Pomodoro",
+        title: "Temporizador Pomodoro com Ciclos de Descanso",
+        theme: "flowgorithm",
+        nodes: [
+          { id: "p1", type: "input",  text: "Ler tarefaAtual",                inLoop: false, note: "Define qual atividade será focada nos 25 min" },
+          { id: "p2", type: "while",  text: "segundosRestantes > 0",          inLoop: false, note: "Mantém o relógio regressivo ativo" },
+          { id: "p3", type: "assign", text: "segundosRestantes = segundos - 1", inLoop: true, note: "Atualiza o anel visual de progresso" },
+          { id: "p4", type: "if",     text: "ciclosCompletos == 4",           inLoop: false, trueText: "Pausa Longa (15 min)", falseText: "Pausa Curta (5 min)", note: "Recompensa com pausa maior a cada 4 blocos" },
+          { id: "p5", type: "output", text: "Mostrar Alerta Sonoro e Visual", inLoop: false, note: "Notifica fim do ciclo" }
+        ]
+      },
+      agua: {
+        icon: "💧",
+        shortName: "Meta de Água",
+        title: "Rastreador Diário de Hidratação por Peso",
+        theme: "retro_arcade",
+        nodes: [
+          { id: "a1", type: "input",  text: "Ler pesoCorporalKg",             inLoop: false, note: "Lê o peso da pessoa para personalizar a meta" },
+          { id: "a2", type: "assign", text: "metaMl = pesoCorporalKg * 35",   inLoop: false, note: "Fórmula de 35 ml por quilo corporal" },
+          { id: "a3", type: "while",  text: "consumidoMl < metaMl",           inLoop: false, note: "Acompanha os copos bebidos ao longo do dia" },
+          { id: "a4", type: "input",  text: "Ler novoCopo250ml",              inLoop: true,  note: "Botão rápido +250 ml a cada copo" },
+          { id: "a5", type: "output", text: "Mostrar \"Meta Batida! 💧\"",    inLoop: false, note: "Celebra quando atinge 100% da hidratação" }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. CATÁLOGO DE 8 TEMAS VISUAIS PARA O DESIGN.MD
+    // =========================================================================
+    const THEMES = {
+      indigo_night: {
+        name: "Noite Índigo",
+        colors: ["#181b28", "#6366f1", "#10b981"],
+        desc: "Tema escuro elegante (#181B28), superfícies #090D16, destaque Índigo (#6366F1) e alertas vibrantes de alto contraste."
+      },
+      flowgorithm: {
+        name: "Flowgorithm",
+        colors: ["#f7f7d4", "#d4eaf7", "#f5d8d8"],
+        desc: "Paleta pastel didática inspirada no Flowgorithm: fundo claro (#FAFAFA), cartões suaves em amarelo, azul, verde e rosa com bordas nítidas."
+      },
+      linear_minimal: {
+        name: "Minimalista",
+        colors: ["#ffffff", "#0f172a", "#3b82f6"],
+        desc: "Estética ultra-limpa estilo Linear/Apple: fundo #F8FAFC, card branco puro, bordas finas #E2E8F0 e tipografia refinada."
+      },
+      duolingo_pop: {
+        name: "Gamificado",
+        colors: ["#58cc02", "#ffc800", "#1cb0f6"],
+        desc: "Visual alegre e tátil estilo Duolingo: botões arredondados com borda inferior 3D, barra de progresso animada e conquistas."
+      },
+      neobrutal: {
+        name: "Neobrutalismo",
+        colors: ["#fde047", "#f472b6", "#000000"],
+        desc: "Estilo Neobrutalista Pop: bordas pretas sólidas de 2px (#000000), sombras duras deslocadas (4px 4px 0 #000) e cores vibrantes."
+      },
+      glass_modern: {
+        name: "Vidro Suave",
+        colors: ["#e0e7ff", "#818cf8", "#38bdf8"],
+        desc: "Glassmorphism moderno: gradiente suave de fundo com painéis translúcidos (backdrop-blur), cantos arredondados 20px e leveza visual."
+      },
+      retro_arcade: {
+        name: "Retrô Arcade",
+        colors: ["#090d16", "#22c55e", "#f59e0b"],
+        desc: "Estética Terminal / Arcade retrô: fundo escuro profundo com tipografia monoespaçada, indicadores verde-fósforo (#22C55E) e âmbar."
+      },
+      editorial_warm: {
+        name: "Papel Quente",
+        colors: ["#faf7f2", "#d97706", "#292524"],
+        desc: "Estilo Editorial / Notion aconchegante: tons creme de papel (#FAF7F2), texto grafite quente (#292524) e acentos terracota/âmbar."
+      }
+    };
+
+    const BLOCK_META = {
+      assign: {
+        label: "Retângulo • Variável / Cálculo",
+        metaphor: "📦 <strong>Gaveta Etiquetada:</strong> Guarda ou atualiza uma informação na memória."
+      },
+      input: {
+        label: "Paralelogramo Azul • Entrada (Ler)",
+        metaphor: "🎤 <strong>Ouvido do App:</strong> Recebe um valor digitado ou clicado pelo usuário."
+      },
+      output: {
+        label: "Paralelogramo Verde • Saída (Mostrar)",
+        metaphor: "📢 <strong>Voz do App:</strong> Exibe um resultado, dica ou alerta visual na tela."
+      },
+      while: {
+        label: "Hexágono Laranja • Laço (Enquanto)",
+        metaphor: "🔄 <strong>Repetição:</strong> Enquanto a condição for Verdadeira, repete o ramo da direita."
+      },
+      if: {
+        label: "Losango Rosa • Decisão (Se / Senão)",
+        metaphor: "🚦 <strong>Bifurcação:</strong> Avalia a regra e escolhe entre Verdadeiro (direita) ou Falso (esquerda)."
+      }
+    };
+
+    // Estado Principal
+    let activePresetKey = "quente_frio";
+    let activeThemeKey = "indigo_night";
+    let nodes = JSON.parse(JSON.stringify(PRESETS.quente_frio.nodes));
+    let selectedIdx = -1; // Nenhum editor aberto inicialmente!
+    let editorOpen = false;
+    let currentMdMode = "DESIGN.md";
+
+    // Estado do Canvas (Pan, Zoom e Ferramenta Selecionar / Mãozinha)
+    let canvasTool = "select"; // 'select' | 'hand'
+    let spacePressed = false;
+    let isPanning = false;
+    let didDrag = false;
+    let panStartX = 0, panStartY = 0;
+    let panX = 30, panY = 6;
+    let zoom = 0.95;
+
+    // Estado da Simulação
+    let simIdx = -1;
+    let simTimer = null;
+    let simWaitingInput = false;
+    let simIpadMode = false;
+    let simVars = { secreto: 42, palpite: "?", diferenca: "?", tentativas: 0, dica: "Pronto" };
+
+    // Estado do Laboratório UX (Aba 2)
+    let liveSecret = 42;
+    let liveAttempts = 0;
+
+    // =========================================================================
+    // 3. INICIALIZAÇÃO DE EXEMPLOS E TEMAS
+    // =========================================================================
+    function renderExamplesBar() {
+      const bar = document.getElementById("examplesBar");
+      bar.innerHTML = Object.entries(PRESETS).map(([key, item]) => {
+        const active = (key === activePresetKey) ? "active" : "";
+        return `<button type="button" onclick="loadPreset('${key}')" class="example-chip ${active}">
+          <span>${item.icon}</span>
+          <span>${esc(item.shortName)}</span>
+        </button>`;
+      }).join("");
+    }
+
+    function renderThemesGrid() {
+      const grid = document.getElementById("themesGrid");
+      grid.innerHTML = Object.entries(THEMES).map(([key, t]) => {
+        const active = (key === activeThemeKey) ? "active" : "";
+        const dots = t.colors.map(c => `<span class="w-2.5 h-2.5 rounded-full border border-black/15 inline-block" style="background:${c}"></span>`).join("");
+        return `<button type="button" onclick="selectTheme('${key}')" class="theme-chip ${active}" title="${esc(t.desc)}">
+          <span class="flex -space-x-1 shrink-0">${dots}</span>
+          <span class="truncate">${esc(t.name)}</span>
+        </button>`;
+      }).join("");
+      document.getElementById("activeThemeLabel").textContent = THEMES[activeThemeKey].name;
+    }
+
+    function selectTheme(key) {
+      activeThemeKey = key;
+      renderThemesGrid();
+      updateMarkdownPreview();
+    }
+
+    function loadPreset(key) {
+      activePresetKey = key;
+      const p = PRESETS[key] || PRESETS.quente_frio;
+      nodes = JSON.parse(JSON.stringify(p.nodes));
+      activeThemeKey = p.theme || "indigo_night";
+      document.getElementById("projectTitleInput").value = p.title;
+      closeBlockEditor();
+      resetSim();
+      renderExamplesBar();
+      renderThemesGrid();
+      renderAll();
+      setTimeout(fitCanvasToView, 20);
+    }
+
+    function switchView(view) {
+      ["studio", "uxlab", "guide"].forEach(v => {
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== view);
+        const btn = document.getElementById("nav-" + v);
+        btn.className = (v === view)
+          ? "px-3 py-1.5 rounded-md text-xs font-bold bg-white text-slate-900 shadow-xs cursor-pointer"
+          : "px-3 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+      });
+    }
+
+    // =========================================================================
+    // 4. FERRAMENTAS DE ACESSIBILIDADE DO CANVAS (SELECIONAR, MÃOZINHA, LUPA, TECLADO)
+    // =========================================================================
+    function setCanvasTool(tool) {
+      canvasTool = tool;
+      document.getElementById("toolSelectBtn").classList.toggle("active", tool === "select");
+      document.getElementById("toolHandBtn").classList.toggle("active", tool === "hand");
+      updateCanvasCursor();
+    }
+
+    function updateCanvasCursor() {
+      const vp = document.getElementById("canvasViewport");
+      vp.classList.remove("cursor-select", "cursor-hand", "cursor-grabbing");
+      if (isPanning) {
+        vp.classList.add("cursor-grabbing");
+      } else if (canvasTool === "hand" || spacePressed) {
+        vp.classList.add("cursor-hand");
+      } else {
+        vp.classList.add("cursor-select");
+      }
+    }
+
+    function applyPanZoom() {
+      const stage = document.getElementById("panZoomStage");
+      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      document.getElementById("zoomPercentBtn").textContent = Math.round(zoom * 100) + "%";
+    }
+
+    function zoomCanvas(delta, centerClientX, centerClientY) {
+      const vp = document.getElementById("canvasViewport");
+      const rect = vp.getBoundingClientRect();
+      const cx = (centerClientX !== undefined) ? (centerClientX - rect.left) : (rect.width / 2);
+      const cy = (centerClientY !== undefined) ? (centerClientY - rect.top) : (rect.height / 2);
+
+      const oldZoom = zoom;
+      const newZoom = Math.min(1.6, Math.max(0.5, +(zoom + delta).toFixed(2)));
+      if (newZoom === oldZoom) return;
+
+      // Mantém o ponto sob o cursor ancorado durante o zoom
+      panX = cx - ((cx - panX) / oldZoom) * newZoom;
+      panY = cy - ((cy - panY) / oldZoom) * newZoom;
+      zoom = newZoom;
+      applyPanZoom();
+    }
+
+    function fitCanvasToView() {
+      const vp = document.getElementById("canvasViewport");
+      const svg = document.getElementById("flowSvg");
+      const vw = vp.clientWidth || 640;
+      const vh = vp.clientHeight || 520;
+      const sw = parseFloat(svg.getAttribute("width")) || 500;
+      const sh = parseFloat(svg.getAttribute("height")) || 520;
+
+      const usableW = Math.max(260, vw - 180); // Desconta a paleta esquerda
+      const usableH = Math.max(260, vh - 110); // Desconta HUD superior/inferior
+      const fitScale = Math.min(1.05, Math.max(0.58, Math.min(usableW / sw, usableH / sh)));
+
+      zoom = +fitScale.toFixed(2);
+      panX = Math.round((vw - sw * zoom) / 2 + 55);
+      panY = 4;
+      applyPanZoom();
+    }
+
+    function onCanvasMouseDown(e) {
+      const vp = document.getElementById("canvasViewport");
+      vp.focus({ preventScroll: true });
+      didDrag = false;
+
+      // Mãozinha ativa, tecla Espaço, botão do meio, ou clique direto no fundo vazio do canvas permite arrastar
+      const clickedBackground = (e.target === vp || e.target.id === "panZoomStage" || e.target.id === "flowSvg");
+      if (canvasTool === "hand" || spacePressed || e.button === 1 || clickedBackground) {
+        isPanning = true;
+        panStartX = e.clientX - panX;
+        panStartY = e.clientY - panY;
+        updateCanvasCursor();
+      }
+    }
+
+    function onCanvasMouseMove(e) {
+      if (!isPanning) return;
+      const dx = e.clientX - panStartX - panX;
+      const dy = e.clientY - panStartY - panY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
+      panX = e.clientX - panStartX;
+      panY = e.clientY - panStartY;
+      applyPanZoom();
+    }
+
+    function onCanvasMouseUp(e) {
+      if (isPanning) {
+        const clickedEmpty = (e.target.id === "canvasViewport" || e.target.id === "panZoomStage" || e.target.id === "flowSvg");
+        if (!didDrag && clickedEmpty && canvasTool === "select") {
+          closeBlockEditor();
+        }
+        isPanning = false;
+        updateCanvasCursor();
+      }
+    }
+
+    function onCanvasWheel(e) {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      zoomCanvas(delta, e.clientX, e.clientY);
+    }
+
+    function onCanvasKeyDown(e) {
+      // Ignora atalhos quando o usuário está digitando num input
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        if (e.key === "Escape") closeBlockEditor();
+        return;
+      }
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        spacePressed = true;
+        updateCanvasCursor();
+      } else if (e.key === "v" || e.key === "V") {
+        setCanvasTool("select");
+      } else if (e.key === "h" || e.key === "H") {
+        setCanvasTool("hand");
+      } else if (e.key === "f" || e.key === "F") {
+        fitCanvasToView();
+      } else if (e.key === "+" || e.key === "=") {
+        zoomCanvas(0.1);
+      } else if (e.key === "-") {
+        zoomCanvas(-0.1);
+      } else if (e.key === "Escape") {
+        closeBlockEditor();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        selectedIdx = Math.min(nodes.length - 1, Math.max(0, selectedIdx + 1));
+        renderFlowchart();
+        if (editorOpen) renderEditorPanel();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        selectedIdx = Math.max(0, (selectedIdx === -1 ? 0 : selectedIdx - 1));
+        renderFlowchart();
+        if (editorOpen) renderEditorPanel();
+      } else if (e.key === "Enter" && selectedIdx >= 0) {
+        e.preventDefault();
+        openBlockEditor(selectedIdx);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedIdx >= 0 && editorOpen) {
+        e.preventDefault();
+        removeSelectedNode();
+      }
+    }
+
+    window.addEventListener("keyup", e => {
+      if (e.code === "Space") {
+        spacePressed = false;
+        updateCanvasCursor();
+      }
+    });
+
+    // =========================================================================
+    // 5. RENDERIZADOR SVG DO FLUXOGRAMA (ESTILO FLOWGORITHM 2D LIMPO)
+    // =========================================================================
+    function renderAll() {
+      renderFlowchart();
+      if (editorOpen && selectedIdx >= 0) renderEditorPanel();
+      updateMarkdownPreview();
+    }
+
+    function renderFlowchart() {
+      const svg = document.getElementById("flowSvg");
+      const hasWhile = nodes.some(n => n.type === "while");
+
+      const mainX = hasWhile ? 125 : 250;
+      const loopX = 320;
+      let y = 16;
+
+      let parts = [`
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+          </marker>
+        </defs>
+      `];
+
+      // Terminal Início
+      parts.push(`
+        <g transform="translate(${mainX - 55}, ${y})">
+          <rect x="0" y="0" width="110" height="30" rx="15" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/>
+          <text x="55" y="19" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2e1065">Início</text>
+        </g>
+      `);
+      y += 30;
+
+      let whileHeaderY = null;
+      let whileBottomReturnX = mainX + 16;
+      let inLoopRegion = false;
+      let loopCurrentY = 0;
+
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const isSel = (i === selectedIdx);
+        const isAct = (i === simIdx);
+        const cls = `svg-node ${isAct ? "svg-node-active" : (isSel ? "svg-node-selected" : "")}`;
+        const sw = (isSel || isAct) ? "2.4" : "1.5";
+
+        if (n.type === "while") {
+          parts.push(drawArrow(mainX, y, mainX, y + 18));
+          y += 20;
+
+          const w = 176, h = 38, tip = 16;
+          const pts = `${tip},0 ${w - tip},0 ${w},${h/2} ${w - tip},${h} ${tip},${h} 0,${h/2}`;
+          whileHeaderY = y;
+          inLoopRegion = true;
+          loopCurrentY = y + h/2;
+
+          parts.push(`
+            <g class="${cls}" onclick="onNodeClick(event, ${i})" transform="translate(${mainX - w/2}, ${y})">
+              <title>Clique para editar este bloco</title>
+              <polygon points="${pts}" fill="#f5e1b8" stroke="#8c734b" stroke-width="${sw}"/>
+              <text x="${w/2}" y="23" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1e293b">${esc(shortText(n.text, 22))}</text>
+            </g>
+            <text x="${mainX + w/2 + 34}" y="${y + 13}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d">Verdadeiro</text>
+            <text x="${mainX - 24}" y="${y + h + 15}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b91c1c">Falso</text>
+          `);
+
+          const nextInLoop = (i + 1 < nodes.length && nodes[i + 1].inLoop);
+          if (nextInLoop) {
+            parts.push(`
+              <polyline points="${mainX + w/2},${y + h/2} ${loopX},${y + h/2} ${loopX},${y + h + 14}"
+                        fill="none" stroke="#334155" stroke-width="1.7" marker-end="url(#arr)"/>
+            `);
+            loopCurrentY = y + h + 16;
+          } else {
+            inLoopRegion = false;
+            y += h;
+          }
+          continue;
+        }
+
+        if (inLoopRegion && n.inLoop) {
+          const cx = loopX;
+          const res = renderSingleNodeShape(n, i, cx, loopCurrentY, cls, sw);
+          parts.push(res.svg);
+          loopCurrentY = res.nextY;
+
+          const nextAlsoLoop = (i + 1 < nodes.length && nodes[i + 1].inLoop && nodes[i + 1].type !== "while");
+          if (nextAlsoLoop) {
+            parts.push(drawArrow(cx, loopCurrentY, cx, loopCurrentY + 15));
+            loopCurrentY += 17;
+          } else {
+            const returnBottomY = loopCurrentY + 16;
+            const whileBottomY = whileHeaderY + 38;
+            parts.push(`
+              <polyline points="${cx},${loopCurrentY} ${cx},${returnBottomY} ${whileBottomReturnX},${returnBottomY} ${whileBottomReturnX},${whileBottomY + 2}"
+                        fill="none" stroke="#334155" stroke-width="1.7" marker-end="url(#arr)"/>
+            `);
+            y = returnBottomY + 14;
+            parts.push(drawArrow(mainX, whileBottomY, mainX, y));
+            inLoopRegion = false;
+          }
+        } else {
+          if (inLoopRegion) {
+            inLoopRegion = false;
+            y = Math.max(y + 38, loopCurrentY + 18);
+          }
+          parts.push(drawArrow(mainX, y, mainX, y + 18));
+          y += 20;
+          const res = renderSingleNodeShape(n, i, mainX, y, cls, sw);
+          parts.push(res.svg);
+          y = res.nextY;
+        }
+      }
+
+      if (inLoopRegion && whileHeaderY !== null) {
+        y = Math.max(whileHeaderY + 75, loopCurrentY + 22);
+      }
+
+      // Terminal Fim
+      parts.push(drawArrow(mainX, y, mainX, y + 18));
+      y += 20;
+      parts.push(`
+        <g transform="translate(${mainX - 55}, ${y})">
+          <rect x="0" y="0" width="110" height="30" rx="15" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/>
+          <text x="55" y="19" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2e1065">Fim</text>
+        </g>
+      `);
+      y += 40;
+
+      const finalH = Math.max(440, y);
+      svg.setAttribute("width", "500");
+      svg.setAttribute("height", finalH);
+      svg.setAttribute("viewBox", `0 0 500 ${finalH}`);
+      svg.innerHTML = parts.join("\n");
+    }
+
+    function renderSingleNodeShape(n, idx, cx, topY, cls, sw) {
+      const label = esc(shortText(n.text, 25));
+
+      if (n.type === "assign") {
+        const w = 198, h = 36;
+        return {
+          svg: `
+            <g class="${cls}" onclick="onNodeClick(event, ${idx})" transform="translate(${cx - w/2}, ${topY})">
+              <title>Clique para editar este bloco</title>
+              <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#f7f7d4" stroke="#8c8c5a" stroke-width="${sw}"/>
+              <text x="${w/2}" y="22" text-anchor="middle" font-size="11.5" font-weight="500" fill="#1e293b">${label}</text>
+            </g>
+          `,
+          nextY: topY + h
+        };
+      }
+
+      if (n.type === "input" || n.type === "output") {
+        const w = 198, h = 36, sk = 12;
+        const fill = (n.type === "output") ? "#d8f8d8" : "#d4eaf7";
+        const stroke = (n.type === "output") ? "#5a8c5a" : "#5a7a8c";
+        const pts = `${sk},0 ${w},0 ${w - sk},${h} 0,${h}`;
+        return {
+          svg: `
+            <g class="${cls}" onclick="onNodeClick(event, ${idx})" transform="translate(${cx - w/2}, ${topY})">
+              <title>Clique para editar este bloco</title>
+              <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
+              <text x="${w/2}" y="22" text-anchor="middle" font-size="11.5" font-weight="500" fill="#1e293b">${label}</text>
+            </g>
+          `,
+          nextY: topY + h
+        };
+      }
+
+      if (n.type === "if") {
+        const dw = 144, dh = 52;
+        const dPts = `${dw/2},0 ${dw},${dh/2} ${dw/2},${dh} 0,${dh/2}`;
+        const midY = topY + dh/2;
+        const boxY = topY + dh + 8;
+        const mergeY = boxY + 50;
+
+        const rightX = cx + 82;
+        const leftX = cx - 84;
+        const tText = esc(shortText(n.trueText || "Sim", 18));
+        const fText = esc(shortText(n.falseText || "Não", 18));
+
+        return {
+          svg: `
+            <g class="${cls}" onclick="onNodeClick(event, ${idx})">
+              <title>Clique para editar esta decisão</title>
+              <text x="${cx - dw/2 - 24}" y="${midY - 6}" font-size="10.5" font-weight="700" fill="#b91c1c">Falso</text>
+              <polyline points="${cx - dw/2},${midY} ${leftX},${midY} ${leftX},${boxY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+              <g transform="translate(${leftX - 60}, ${boxY})">
+                <polygon points="7,0 120,0 113,28 0,28" fill="#d4eaf7" stroke="#5a7a8c" stroke-width="1.3"/>
+                <text x="60" y="18" text-anchor="middle" font-size="10" fill="#1e293b">${fText}</text>
+              </g>
+              <polyline points="${leftX},${boxY + 28} ${leftX},${mergeY} ${cx - 7},${mergeY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+
+              <text x="${cx + dw/2 + 4}" y="${midY - 6}" font-size="10.5" font-weight="700" fill="#15803d">Verdadeiro</text>
+              <polyline points="${cx + dw/2},${midY} ${rightX},${midY} ${rightX},${boxY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+              <g transform="translate(${rightX - 62}, ${boxY})">
+                <polygon points="7,0 124,0 117,28 0,28" fill="#d8f8d8" stroke="#5a8c5a" stroke-width="1.3"/>
+                <text x="62" y="18" text-anchor="middle" font-size="10" fill="#1e293b">${tText}</text>
+              </g>
+              <polyline points="${rightX},${boxY + 28} ${rightX},${mergeY} ${cx + 7},${mergeY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+
+              <g transform="translate(${cx - dw/2}, ${topY})">
+                <polygon points="${dPts}" fill="#f5d8d8" stroke="#8c5a5a" stroke-width="${sw}"/>
+                <text x="${dw/2}" y="${dh/2 + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1e293b">${label}</text>
+              </g>
+              <circle cx="${cx}" cy="${mergeY}" r="5" fill="#f5d8d8" stroke="#8c5a5a" stroke-width="1.5"/>
+            </g>
+          `,
+          nextY: mergeY + 6
+        };
+      }
+
+      return { svg: "", nextY: topY + 36 };
+    }
+
+    function drawArrow(x1, y1, x2, y2) {
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#334155" stroke-width="1.7" marker-end="url(#arr)"/>`;
+    }
+
+    // =========================================================================
+    // 6. CLIQUE NO BLOCO -> ABRE O EDITOR CONTEXTUAL!
+    // =========================================================================
+    function onNodeClick(e, idx) {
+      e.stopPropagation();
+      // Se estiver no modo mãozinha ou arrastando a tela, não abre o editor por engano
+      if (canvasTool === "hand" || spacePressed || didDrag) return;
+      openBlockEditor(idx);
+    }
+
+    function openBlockEditor(idx) {
+      selectedIdx = idx;
+      editorOpen = true;
+      document.getElementById("blockEditorPopover").classList.remove("hidden");
+      renderFlowchart();
+      renderEditorPanel();
+      setTimeout(() => {
+        const inp = document.getElementById("editorMainInput");
+        if (inp) inp.focus();
+      }, 30);
+    }
+
+    function closeBlockEditor() {
+      editorOpen = false;
+      selectedIdx = -1;
+      document.getElementById("blockEditorPopover").classList.add("hidden");
+      renderFlowchart();
+    }
+
+    function renderEditorPanel() {
+      const n = nodes[selectedIdx];
+      if (!n) return;
+
+      const meta = BLOCK_META[n.type] || BLOCK_META.assign;
+      document.getElementById("editorTypeBadge").textContent = meta.label;
+      document.getElementById("editorMainInput").value = n.text || "";
+      document.getElementById("editorNoteInput").value = n.note || "";
+      document.getElementById("editorMetaphorCard").innerHTML = meta.metaphor;
+
+      const ifBox = document.getElementById("editorIfBranches");
+      if (n.type === "if") {
+        ifBox.classList.remove("hidden");
+        document.getElementById("editorTrueInput").value = n.trueText || "";
+        document.getElementById("editorFalseInput").value = n.falseText || "";
+      } else {
+        ifBox.classList.add("hidden");
+      }
+
+      const loopWrap = document.getElementById("editorLoopToggleWrap");
+      if (n.type === "while") {
+        loopWrap.classList.add("hidden");
+      } else {
+        loopWrap.classList.remove("hidden");
+        document.getElementById("editorInLoopCheckbox").checked = !!n.inLoop;
+      }
+    }
+
+    function saveNodeEdits() {
+      const n = nodes[selectedIdx];
+      if (!n) return;
+      n.text = document.getElementById("editorMainInput").value;
+      n.note = document.getElementById("editorNoteInput").value;
+      if (n.type === "if") {
+        n.trueText = document.getElementById("editorTrueInput").value;
+        n.falseText = document.getElementById("editorFalseInput").value;
+      }
+      if (n.type !== "while") {
+        n.inLoop = document.getElementById("editorInLoopCheckbox").checked;
+      }
+      renderFlowchart();
+      updateMarkdownPreview();
+    }
+
+    function insertBlock(type) {
+      const insertPos = (selectedIdx >= 0) ? selectedIdx + 1 : nodes.length;
+      const refNode = nodes[selectedIdx >= 0 ? selectedIdx : nodes.length - 1];
+      const inheritLoop = refNode ? (refNode.type === "while" || refNode.inLoop) : false;
+
+      const templates = {
+        assign: { type: "assign", text: "contador = contador + 1", inLoop: inheritLoop, note: "Atualiza variável na memória" },
+        input:  { type: "input",  text: "Ler valorDigitado",       inLoop: inheritLoop, note: "Lê entrada do usuário" },
+        output: { type: "output", text: "Mostrar \"Resultado\"",   inLoop: inheritLoop, note: "Exibe mensagem na tela" },
+        while:  { type: "while",  text: "condicao != fim",         inLoop: false,       note: "Repete enquanto verdadeiro" },
+        if:     { type: "if",     text: "valor <= 15",             inLoop: inheritLoop, trueText: "Mostrar \"Quente\"", falseText: "Mostrar \"Frio\"", note: "Avalia condição" }
+      };
+      const newNode = Object.assign({ id: "b" + Date.now() }, templates[type]);
+      nodes.splice(insertPos, 0, newNode);
+      updateMarkdownPreview();
+      openBlockEditor(insertPos);
+    }
+
+    function moveNode(dir) {
+      const target = selectedIdx + dir;
+      if (target < 0 || target >= nodes.length) return;
+      const tmp = nodes[selectedIdx];
+      nodes[selectedIdx] = nodes[target];
+      nodes[target] = tmp;
+      selectedIdx = target;
+      renderAll();
+    }
+
+    function removeSelectedNode() {
+      if (nodes.length <= 1) return;
+      nodes.splice(selectedIdx, 1);
+      closeBlockEditor();
+      updateMarkdownPreview();
+    }
+
+    // =========================================================================
+    // 7. SIMULADOR PASSO A PASSO
+    // // [BLOCO 1: VARIÁVEL] secreto = aleatorio(100) + 1
+    // // [BLOCO 2: SAÍDA] Mostrar "Adivinhe o número de 1 a 100"
+    // // [BLOCO 3: LAÇO ENQUANTO] Enquanto palpite != secreto
+    // // [BLOCO 4: DECISÃO SE/SENÃO] Avaliar diferenca -> Muito Quente, Quente, Frio ou Muito Frio
+    // =========================================================================
+    function calcularTemperatura(secreto, palpite) {
+      const dif = Math.abs(secreto - palpite);
+      if (dif === 0) return { rotulo: "🎉 Você Acertou!", dif: 0 };
+      if (dif <= 5)  return { rotulo: "🔥 Muito Quente! (dif: " + dif + ")", dif };
+      if (dif <= 15) return { rotulo: "☀️ Quente! (dif: " + dif + ")", dif };
+      if (dif <= 30) return { rotulo: "❄️ Frio! (dif: " + dif + ")", dif };
+      return { rotulo: "🥶 Muito Frio! (dif: " + dif + ")", dif };
+    }
+
+    function startOrStepSim() {
+      if (simWaitingInput) {
+        confirmSimInput();
+        return;
+      }
+      if (simIdx === -1) {
+        simIdx = 0;
+        simVars = { secreto: 42, palpite: "?", diferenca: "?", tentativas: 0, dica: "Iniciando" };
+      } else {
+        simIdx++;
+      }
+      if (simIdx >= nodes.length) {
+        finishSim();
+        return;
+      }
+      executeCurrentSimStep();
+    }
+
+    function executeCurrentSimStep() {
+      const n = nodes[simIdx];
+      const pill = document.getElementById("simStatusPill");
+      pill.textContent = `Passo ${simIdx + 1}/${nodes.length}`;
+      pill.className = "text-xs px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800";
+
+      const consoleBox = document.getElementById("simConsoleBox");
+      const inputBox = document.getElementById("simInteractiveInputBox");
+      const watchBar = document.getElementById("watchInlineBar");
+      inputBox.classList.add("hidden");
+      watchBar.classList.remove("hidden");
+
+      if (n.type === "assign") {
+        if (n.text.includes("diferenca") && simVars.palpite !== "?") {
+          const info = calcularTemperatura(Number(simVars.secreto), Number(simVars.palpite));
+          simVars.diferenca = info.dif;
+          simVars.dica = info.rotulo;
+          consoleBox.textContent = `⚙️ Distância calculada: |${simVars.secreto} - ${simVars.palpite}| = ${info.dif}`;
+        } else {
+          consoleBox.textContent = `⚙️ Memória: ${n.text}`;
+        }
+      } else if (n.type === "output") {
+        consoleBox.textContent = `📢 ${n.text}`;
+      } else if (n.type === "while") {
+        consoleBox.textContent = `🔄 Laço (${n.text}) → Verdadeiro`;
+      } else if (n.type === "input") {
+        simWaitingInput = true;
+        inputBox.classList.remove("hidden");
+        document.getElementById("simInputPromptLabel").textContent = `🎤 ${n.text} (segredo: 42):`;
+        consoleBox.textContent = `⏸ Digite um número abaixo para testar:`;
+      } else if (n.type === "if") {
+        if (activePresetKey === "quente_frio" && simVars.palpite !== "?") {
+          const info = calcularTemperatura(Number(simVars.secreto), Number(simVars.palpite));
+          simVars.diferenca = info.dif;
+          simVars.dica = info.rotulo;
+          consoleBox.textContent = `🌡️ Decisão: ${info.rotulo}`;
+        } else {
+          consoleBox.textContent = `🚦 Decisão: ${n.text} → ${n.trueText || "Verdadeiro"}`;
+        }
+      }
+
+      watchBar.textContent = `secreto=${simVars.secreto} | palpite=${simVars.palpite} | tentativas=${simVars.tentativas}`;
+      renderFlowchart();
+    }
+
+    function adjustSimInput(delta) {
+      const inp = document.getElementById("simUserValueInput");
+      inp.value = Math.min(100, Math.max(1, (parseInt(inp.value, 10) || 45) + delta));
+    }
+
+    function toggleSimIpadPreview() {
+      simIpadMode = !simIpadMode;
+      document.getElementById("simInputRow").classList.toggle("force-ipad-mode", simIpadMode);
+      document.getElementById("btnToggleIpadSim").textContent = simIpadMode ? "💻 Modo PC" : "📱 Modo iPad";
+    }
+
+    function confirmSimInput() {
+      const val = parseInt(document.getElementById("simUserValueInput").value, 10) || 45;
+      simVars.palpite = val;
+      simVars.tentativas++;
+      const info = calcularTemperatura(Number(simVars.secreto), val);
+      simVars.diferenca = info.dif;
+      simVars.dica = info.rotulo;
+      simWaitingInput = false;
+      document.getElementById("simInteractiveInputBox").classList.add("hidden");
+      document.getElementById("simConsoleBox").textContent = `✅ Leu ${val} → ${info.rotulo}`;
+      document.getElementById("watchInlineBar").textContent = `secreto=${simVars.secreto} | palpite=${simVars.palpite} | dif=${simVars.diferenca}`;
+    }
+
+    function autoRunSim() {
+      resetSim();
+      simTimer = setInterval(() => {
+        if (simWaitingInput) confirmSimInput();
+        else startOrStepSim();
+        if (simIdx === -1) { clearInterval(simTimer); simTimer = null; }
+      }, 700);
+    }
+
+    function finishSim() {
+      if (simTimer) { clearInterval(simTimer); simTimer = null; }
+      simIdx = -1;
+      simWaitingInput = false;
+      document.getElementById("simInteractiveInputBox").classList.add("hidden");
+      const pill = document.getElementById("simStatusPill");
+      pill.textContent = "Concluído ✓";
+      pill.className = "text-xs px-2 py-0.5 rounded-full font-bold bg-blue-100 text-blue-800";
+      document.getElementById("simConsoleBox").textContent = "🎉 Fluxo concluído! Copie seu arquivo .MD à direita.";
+      renderFlowchart();
+    }
+
+    function resetSim() {
+      if (simTimer) { clearInterval(simTimer); simTimer = null; }
+      simIdx = -1;
+      simWaitingInput = false;
+      document.getElementById("simInteractiveInputBox").classList.add("hidden");
+      document.getElementById("watchInlineBar").classList.add("hidden");
+      const pill = document.getElementById("simStatusPill");
+      pill.textContent = "Pronto";
+      pill.className = "text-xs px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600";
+      document.getElementById("simConsoleBox").innerHTML = "Clique em <strong>▶ Passo</strong> acima para ver o fluxograma funcionando.";
+      renderFlowchart();
+    }
+
+    // =========================================================================
+    // 8. LABORATÓRIO UX (ABA 2)
+    // =========================================================================
+    function setDevicePreview(mode) {
+      const c = document.getElementById("liveGameContainer");
+      c.classList.remove("force-desktop-mode", "force-ipad-mode", "force-mobile-mode");
+      c.classList.add("force-" + mode + "-mode");
+
+      ["desktop", "ipad", "mobile"].forEach(m => {
+        document.getElementById("dev-btn-" + m).className = (m === mode)
+          ? "px-2.5 py-1 rounded text-xs font-bold bg-indigo-600 text-white cursor-pointer"
+          : "px-2.5 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer";
+      });
+
+      const texts = {
+        desktop: "💻 <strong>Computador (&gt; 1024px):</strong> Campo limpo sem setas nativas nem botões extras. Digitação rápida no teclado.",
+        ipad:    "📱 <strong>iPad / Tablet (768px a 1024px):</strong> Botões <code>−</code> e <code>+</code> grandes (<code>48x48px</code>) perfeitos para tocar com o dedo!",
+        mobile:  "📱 <strong>Celular (&lt; 768px):</strong> Campo limpo com <code>inputmode=\"numeric\"</code> para subir o teclado numérico nativo sem espremer a tela."
+      };
+      document.getElementById("deviceRuleExplanation").innerHTML = texts[mode];
+    }
+
+    function stepLiveGuess(delta) {
+      const inp = document.getElementById("liveGuessInput");
+      inp.value = Math.min(100, Math.max(1, (parseInt(inp.value, 10) || 50) + delta));
+    }
+
+    function playLiveTurn() {
+      const inp = document.getElementById("liveGuessInput");
+      const p = parseInt(inp.value, 10);
+      const fb = document.getElementById("liveGameFeedback");
+      if (isNaN(p) || p < 1 || p > 100) {
+        fb.style.background = "#3f1d2e"; fb.style.borderColor = "#f43f5e";
+        fb.textContent = "⚠️ Digite um número entre 1 e 100!";
+        return;
+      }
+      liveAttempts++;
+      document.getElementById("liveAttemptsText").textContent = "Tentativas: " + liveAttempts;
+      const dif = Math.abs(liveSecret - p);
+      if (dif === 0) {
+        fb.style.background = "#064e3b"; fb.style.borderColor = "#10b981";
+        fb.textContent = `🎉 VOCÊ ACERTOU! O número secreto era ${liveSecret} (${liveAttempts} tentativas)!`;
+      } else if (dif <= 5) {
+        fb.style.background = "#7c2d12"; fb.style.borderColor = "#f97316";
+        fb.textContent = "🔥 MUITO QUENTE! Está pertinho (diferença de até 5)!";
+      } else if (dif <= 15) {
+        fb.style.background = "#78350f"; fb.style.borderColor = "#f59e0b";
+        fb.textContent = "☀️ QUENTE! Está chegando perto!";
+      } else if (dif <= 30) {
+        fb.style.background = "#1e3a8a"; fb.style.borderColor = "#38bdf8";
+        fb.textContent = "❄️ FRIO! Ainda está um pouco distante.";
+      } else {
+        fb.style.background = "#1e1b4b"; fb.style.borderColor = "#818cf8";
+        fb.textContent = "🥶 MUITO FRIO! Passou longe (mais de 30 de distância).";
+      }
+    }
+
+    function resetLiveGame() {
+      liveSecret = Math.floor(Math.random() * 100) + 1;
+      liveAttempts = 0;
+      document.getElementById("liveGuessInput").value = "";
+      document.getElementById("liveAttemptsText").textContent = "Tentativas: 0";
+      const fb = document.getElementById("liveGameFeedback");
+      fb.style.background = "#1e293b"; fb.style.borderColor = "#334155";
+      fb.textContent = "🎲 Novo número sorteado entre 1 e 100! Faça seu chute.";
+    }
+
+    // =========================================================================
+    // 9. GERADOR DE ARQUIVOS .MD (COM 8 TEMAS E SEM JARGÃO DESNECESSÁRIO)
+    // =========================================================================
+    function setMdMode(mode) {
+      currentMdMode = mode;
+      ["DESIGN.md", "GEMINI.md", "CLAUDE.md", "COMBO"].forEach(m => {
+        document.getElementById("md-mode-" + m).classList.toggle("active", m === mode);
+      });
+      const hints = {
+        "DESIGN.md": "💡 Define tema, cores, layout sem rolagem desnecessária e botões táteis.",
+        "GEMINI.md": "💡 Lido automaticamente pelo Gemini / Antigravity para seguir seu fluxograma.",
+        "CLAUDE.md": "💡 Lido automaticamente pelo Claude Code para manter a arquitetura limpa.",
+        "COMBO":     "💡 Texto único pronto para colar direto em qualquer chat de IA."
+      };
+      document.getElementById("mdFooterHint").textContent = hints[mode];
+      updateMarkdownPreview();
+    }
+
+    function updateMarkdownPreview() {
+      const title = document.getElementById("projectTitleInput").value || "Meu Aplicativo";
+      const theme = THEMES[activeThemeKey] || THEMES.indigo_night;
+
+      const stepsText = nodes.map((n, i) => {
+        const tag = {
+          assign: "VARIÁVEL / PROCESSO",
+          input:  "ENTRADA",
+          output: "SAÍDA",
+          while:  "LAÇO ENQUANTO",
+          if:     "DECISÃO SE/SENÃO"
+        }[n.type];
+        const prefix = n.inLoop ? "   ↳ *(No laço)* " : "";
+        let line = `${i + 1}. ${prefix}**[${tag}]** \`${n.text}\``;
+        if (n.type === "if") {
+          line += `\n   - **Verdadeiro:** \`${n.trueText || "Seguir"}\` | **Falso:** \`${n.falseText || "Continuar"}\``;
+        }
+        if (n.note) line += `\n   - *Objetivo:* ${n.note}`;
+        return line;
+      }).join("\n");
+
+      const uxRules = `## Ergonomia e Regras de Interface
+- **Evitar barras de rolagem:** Layout compacto e bem distribuído na tela visível.
+- **Campos numéricos limpos:** Ocultar sempre as setas nativas do navegador (\`-webkit-appearance: none; appearance: textfield;\`).
+- **Adaptação por tela:**
+  - **Computador (\`> 1024px\`) e Celular (\`< 768px\`):** Campo limpo sem botões extras (\`inputmode="numeric"\` no celular).
+  - **iPad / Tablet (\`768px\` a \`1024px\`):** Exibir botões grandes de \`-\` e \`+\` (\`48x48px\`) ao lado do campo para clique confortável com o dedo.`;
+
+      let out = "";
+      if (currentMdMode === "DESIGN.md") {
+        out = `# DESIGN.md — ${title}
+
+## Tema Visual: ${theme.name}
+- **Direção Estética:** ${theme.desc}
+- **Paleta Principal:** \`${theme.colors.join("` • `")}\`
+- **Hierarquia Clara:** Uma ação principal em destaque por vez, com feedback imediato e legível.
+
+${uxRules}`;
+      } else if (currentMdMode === "GEMINI.md" || currentMdMode === "CLAUDE.md") {
+        out = `# ${currentMdMode} — ${title}
+
+## Arquitetura Baseada em Fluxograma
+1. Siga estritamente a ordem lógica dos blocos abaixo sem inventar etapas fora do escopo.
+2. Entregue em um único arquivo \`index.html\` autocontido (HTML + Tailwind CSS + JS puro).
+3. Comente cada seção principal do JavaScript referenciando o bloco correspondente do fluxograma (\`// [BLOCO 1: VARIÁVEL]\`, \`// [BLOCO 2: SAÍDA]\`, \`// [BLOCO 3: LAÇO ENQUANTO]\`, \`// [BLOCO 4: DECISÃO SE/SENÃO]\`).
+
+## Fluxograma Lógico
+${stepsText}
+
+${uxRules}`;
+      } else {
+        out = `Crie uma aplicação web interativa e bem acabada para o projeto **"${title}"** em um único arquivo \`index.html\` (HTML, Tailwind CSS e JS puro), seguindo exatamente meu fluxograma e meu guia de design:
+
+### 1. FLUXOGRAMA LÓGICO
+${stepsText}
+
+### 2. TEMA VISUAL (${theme.name}) E UX
+- ${theme.desc}
+- Paleta base: ${theme.colors.join(", ")}.
+- Evite barras de rolagem desnecessárias.
+- Oculte as setinhas nativas de \`input[type="number"]\`. No Computador (>1024px) e Celular (<768px) deixe o campo limpo; no iPad/Tablet (768px–1024px) exiba botões \`-\` e \`+\` de \`48x48px\` confortáveis para o toque do dedo.
+- Comente o código JavaScript apontando cada bloco do fluxograma.`;
+      }
+
+      document.getElementById("mdResultArea").value = out;
+    }
+
+    function copyGeneratedMd() {
+      const area = document.getElementById("mdResultArea");
+      area.focus();
+      area.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(area.value).catch(() => {});
+      }
+      const btn = document.getElementById("btnCopyMd");
+      const msg = document.getElementById("copyFeedbackMsg");
+      btn.textContent = "✅ Copiado!";
+      msg.textContent = `${currentMdMode} copiado!`;
+      setTimeout(() => {
+        btn.textContent = "📋 Copiar .MD";
+        msg.textContent = "";
+      }, 2000);
+    }
+
+    function downloadGeneratedMd() {
+      const content = document.getElementById("mdResultArea").value;
+      const filename = (currentMdMode === "COMBO") ? "PROMPT-PROJETO.md" : currentMdMode;
+      const blob = new Blob([content], { type: "text/markdown;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function shortText(str, max) {
+      if (!str) return "";
+      return str.length > max ? str.slice(0, max - 1) + "…" : str;
+    }
+
+    function esc(str) {
+      if (!str) return "";
+      return String(str).replace(/[<>&'"]/g, c => ({
+        "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
+      }[c]));
+    }
+
+    // Boot inicial
+    renderExamplesBar();
+    renderThemesGrid();
+    renderAll();
+    window.addEventListener("resize", () => { fitCanvasToView(); });
+    setTimeout(fitCanvasToView, 40);
+  </script>
+</body>
+</html>
