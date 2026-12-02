@@ -3,1744 +3,1547 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flow2AI — Fluxograma Visual e Gerador de Contexto para IA</title>
+  <title>Flow2AI — Do fluxograma ao aplicativo com IA</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      padding: 0;
-      height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #f1f5f9;
+      background: #f1f5f9;
       color: #0f172a;
     }
-
-    /* Layout sem barra de rolagem geral em telas grandes */
     @media (min-width: 1024px) {
-      body { overflow: hidden; }
-      .app-frame { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-      .app-main { flex: 1; min-height: 0; overflow: hidden; }
+      body { height: 100vh; overflow: hidden; }
+      .app { height: 100vh; display: flex; flex-direction: column; }
+      .app-view { flex: 1; min-height: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
 
-    /* Ocultar barras de rolagem secundárias preservando usabilidade quando necessário */
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Foco visível em tudo que é interativo */
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+    summary:focus-visible, [tabindex]:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 2px;
+    }
 
-    /* Correção de UX para campos numéricos: sem setinhas brancas nativas */
+    /* Campo numérico sem as setinhas nativas */
     input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    input[type="number"] {
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 
-    /* Botões táteis 48x48px exclusivos para iPad / Tablet (768px–1024px) */
-    .ipad-stepper-btn {
+    /* Botões - e + de 48px: só no iPad / Tablet (768px a 1024px) */
+    .touch-step {
       display: none;
-      width: 48px;
-      height: 48px;
-      min-width: 48px;
-      min-height: 48px;
-      border-radius: 10px;
-      font-size: 22px;
-      font-weight: 700;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      user-select: none;
-      border: 1px solid #6366f1;
-      background: #4f46e5;
-      color: #ffffff;
-      transition: transform 0.1s ease, background 0.15s ease;
+      width: 48px; height: 48px; min-width: 48px;
+      border-radius: 12px;
+      font-size: 22px; font-weight: 700;
+      align-items: center; justify-content: center;
+      background: #4f46e5; color: #fff; border: 0; cursor: pointer;
     }
-    .ipad-stepper-btn:active { transform: scale(0.95); background: #4338ca; }
-    @media (min-width: 768px) and (max-width: 1024px) {
-      .ipad-stepper-btn { display: inline-flex; }
-    }
-    .force-ipad-mode .ipad-stepper-btn { display: inline-flex !important; }
-    .force-desktop-mode .ipad-stepper-btn,
-    .force-mobile-mode .ipad-stepper-btn { display: none !important; }
+    .touch-step:active { transform: scale(0.95); }
+    @media (min-width: 768px) and (max-width: 1024px) { .touch-step { display: inline-flex; } }
+    .force-ipad .touch-step { display: inline-flex !important; }
+    .force-pc .touch-step, .force-cel .touch-step { display: none !important; }
 
-    /* Superfície do Canvas estilo FigJam / Flowgorithm sem scrollbars */
-    .canvas-viewport {
-      position: relative;
-      overflow: hidden;
+    /* Barra de etapas */
+    .step-tab {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px; border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent; color: #475569;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      min-height: 44px;
+    }
+    .step-tab .num {
+      width: 26px; height: 26px; border-radius: 9999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800;
+      background: #e2e8f0; color: #334155;
+    }
+    .step-tab:hover { background: #f1f5f9; color: #0f172a; }
+    .step-tab.active { background: #0f172a; color: #fff; }
+    .step-tab.active .num { background: #22c55e; color: #052e16; }
+    .step-tab.done .num { background: #bbf7d0; color: #14532d; }
+
+    /* Canvas */
+    .canvas {
+      position: relative; overflow: hidden;
       background-color: #f8fafc;
       background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
-      background-size: 20px 20px;
+      background-size: 22px 22px;
       user-select: none;
-      outline: none;
     }
-    .canvas-viewport.cursor-select { cursor: default; }
-    .canvas-viewport.cursor-hand { cursor: grab; }
-    .canvas-viewport.cursor-grabbing { cursor: grabbing !important; }
+    .canvas.tool-select { cursor: default; }
+    .canvas.tool-hand { cursor: grab; }
+    .canvas.grabbing { cursor: grabbing !important; }
+    .tool-select .svg-node { cursor: pointer; }
+    .tool-hand .svg-node { cursor: grab; }
+    .svg-node { transition: opacity .2s ease, filter .2s ease; outline: none; }
+    .tool-select .svg-node:hover { filter: drop-shadow(0 3px 6px rgba(15,23,42,.18)); }
+    .svg-node:focus-visible { filter: drop-shadow(0 0 0 #000) drop-shadow(0 0 4px #2563eb) drop-shadow(0 0 4px #2563eb); }
+    .svg-node.is-selected { filter: drop-shadow(0 0 3px #2563eb) drop-shadow(0 0 6px rgba(37,99,235,.55)); }
+    .svg-node.is-active { filter: drop-shadow(0 0 4px #16a34a) drop-shadow(0 0 10px rgba(22,163,74,.7)); }
+    .branch-on { filter: drop-shadow(0 0 4px #16a34a) drop-shadow(0 0 8px rgba(22,163,74,.6)); }
+    .branch-off { opacity: .28; }
+    .dim-others .svg-node:not(.is-selected) { opacity: .45; }
 
-    /* Blocos do SVG */
-    .svg-node {
-      transition: filter 0.15s ease, opacity 0.15s ease;
-    }
-    .cursor-select .svg-node { cursor: pointer; }
-    .cursor-hand .svg-node { cursor: grab; }
-    .cursor-grabbing .svg-node { cursor: grabbing; }
-
-    .cursor-select .svg-node:hover {
-      filter: brightness(0.97) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
-    }
-    .svg-node-selected {
-      filter: drop-shadow(0 0 0 2px #2563eb) drop-shadow(0 4px 10px rgba(37, 99, 235, 0.35));
-    }
-    .svg-node-active {
-      filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.95));
-    }
-
-    /* Flutuadores internos do Canvas (HUD) */
-    .hud-glass {
-      background: rgba(255, 255, 255, 0.94);
+    .hud {
+      background: rgba(255,255,255,.96);
       backdrop-filter: blur(8px);
       border: 1px solid #cbd5e1;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 6px 18px rgba(15,23,42,.10);
     }
+    .hud-btn {
+      min-width: 44px; height: 44px; padding: 0 12px;
+      border-radius: 10px; border: 1px solid transparent;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 13px; font-weight: 600; color: #1e293b;
+      background: transparent; cursor: pointer;
+    }
+    .hud-btn:hover { background: #f1f5f9; }
+    .hud-btn.on { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
+    .hud-btn.primary { background: #16a34a; color: #fff; }
+    .hud-btn.primary:hover { background: #15803d; }
 
-    /* Chips de Exemplos */
-    .example-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 9999px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #334155;
-      transition: all 0.15s ease;
+    /* Paleta fina que expande */
+    .palette { width: 56px; transition: width .18s ease; overflow: hidden; }
+    .palette:hover, .palette:focus-within { width: 172px; }
+    .pal-btn {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; height: 44px; padding: 0 12px;
+      border-radius: 10px; border: 0; background: transparent;
+      font-size: 13px; font-weight: 600; color: #1e293b;
+      cursor: pointer; white-space: nowrap; text-align: left;
     }
-    .example-chip:hover {
-      border-color: #94a3b8;
-      background: #f8fafc;
-      transform: translateY(-1px);
-    }
-    .example-chip.active {
-      background: #0f172a;
-      color: #ffffff;
-      border-color: #0f172a;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
-    }
+    .pal-btn:hover { background: #f1f5f9; }
+    .pal-btn .lbl { opacity: 0; transition: opacity .15s ease; }
+    .palette:hover .pal-btn .lbl, .palette:focus-within .pal-btn .lbl { opacity: 1; }
 
-    /* Botões de Ferramenta do Canvas */
-    .canvas-tool-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #334155;
-      background: transparent;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all 0.12s ease;
+    /* Cartões da galeria */
+    .ex-card {
+      text-align: left; background: #fff;
+      border: 1px solid #e2e8f0; border-radius: 16px;
+      padding: 18px; cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+      display: flex; flex-direction: column; gap: 10px;
     }
-    .canvas-tool-btn:hover { background: #f1f5f9; color: #0f172a; }
-    .canvas-tool-btn.active {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border-color: #93c5fd;
-    }
+    .ex-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15,23,42,.10); border-color: #94a3b8; }
 
-    /* Botões de Inserir Bloco */
-    .add-block-pill {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      width: 100%;
-      padding: 6px 9px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #1e293b;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      cursor: pointer;
-      transition: all 0.12s ease;
-      text-align: left;
+    /* Controle segmentado */
+    .seg { display: flex; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px; gap: 4px; }
+    .seg button {
+      flex: 1; min-height: 44px; border-radius: 9px; border: 0;
+      background: transparent; color: #475569;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+      padding: 4px 6px;
     }
-    .add-block-pill:hover {
-      border-color: #94a3b8;
-      background: #f8fafc;
-      transform: translateX(2px);
-    }
+    .seg button small { font-weight: 500; font-size: 12px; color: #64748b; }
+    .seg button.on { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,.15); }
 
-    /* Chips de Tema Visual */
-    .theme-chip {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 8px;
-      border-radius: 8px;
-      font-size: 11.5px;
-      font-weight: 600;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      color: #334155;
-      cursor: pointer;
-      transition: all 0.12s ease;
+    .theme-card {
+      border: 2px solid #e2e8f0; border-radius: 14px; padding: 6px;
+      background: #fff; cursor: pointer; text-align: left;
+      transition: border-color .15s ease, transform .15s ease;
     }
-    .theme-chip:hover { border-color: #94a3b8; background: #ffffff; }
-    .theme-chip.active {
-      border-color: #2563eb;
-      background: #eff6ff;
-      color: #1e40af;
-      box-shadow: 0 0 0 1px #2563eb;
-    }
+    .theme-card:hover { border-color: #94a3b8; transform: translateY(-1px); }
+    .theme-card.on { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.18); }
 
-    /* Animação suave do Editor Contextual */
-    @keyframes popIn {
-      from { opacity: 0; transform: translateY(6px) scale(0.98); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .editor-popover { animation: popIn 0.16s ease-out; }
+    .var-card { transition: background-color .4s ease, border-color .4s ease; }
+    .var-card.pulse { background: #dcfce7 !important; border-color: #22c55e !important; }
+
+    @keyframes popIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .pop { animation: popIn .18s ease-out; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
   </style>
 </head>
 <body>
+<div class="app p-2.5 md:p-3 gap-2.5">
 
-  <div class="app-frame p-2.5 md:p-3 gap-2.5">
+  <!-- ===================== CABEÇALHO + ETAPAS ===================== -->
+  <header class="bg-white border border-slate-200 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm" aria-hidden="true">F2</div>
+      <div>
+        <h1 class="text-base font-bold leading-tight">Flow2AI</h1>
+        <p class="text-xs text-slate-500 hidden sm:block">Do fluxograma ao aplicativo com IA</p>
+      </div>
+    </div>
 
-    <!-- =================================================================== -->
-    <!-- BARRA SUPERIOR COMPACTA + NAVEGAÇÃO PRINCIPAL                       -->
-    <!-- =================================================================== -->
-    <header class="bg-white border border-slate-300 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs shrink-0">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-xs">
-          F2
+    <nav class="flex items-center gap-1 flex-wrap" aria-label="Etapas">
+      <button type="button" class="step-tab" id="tab-1" onclick="goStep(1)"><span class="num">1</span>Escolha um problema</button>
+      <span class="text-slate-300 hidden md:inline" aria-hidden="true">›</span>
+      <button type="button" class="step-tab" id="tab-2" onclick="goStep(2)"><span class="num">2</span>Entenda e ajuste</button>
+      <span class="text-slate-300 hidden md:inline" aria-hidden="true">›</span>
+      <button type="button" class="step-tab" id="tab-3" onclick="goStep(3)"><span class="num">3</span>Leve para a IA</button>
+    </nav>
+
+    <div class="flex items-center gap-1">
+      <button type="button" onclick="openGuide('porque')" class="hud-btn text-slate-600" title="Por que fazer assim?">❓ Por que isso importa?</button>
+      <button type="button" onclick="startTour(true)" class="hud-btn text-slate-600" title="Ver o tour de novo">🧭 Tour</button>
+    </div>
+  </header>
+
+  <!-- ===================== ETAPA 1: GALERIA ===================== -->
+  <main id="view-1" class="app-view overflow-y-auto no-scrollbar">
+    <div class="max-w-6xl mx-auto py-4 md:py-6 px-1">
+      <div class="mb-5">
+        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight">Que problema você quer resolver?</h2>
+        <p class="text-slate-600 mt-1">Escolha um exemplo para ver a lógica em forma de desenho. Depois você pode mudar tudo e levar para a IA.</p>
+      </div>
+      <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-3.5"></div>
+    </div>
+  </main>
+
+  <!-- ===================== ETAPA 2: CANVAS + PAINEL ===================== -->
+  <main id="view-2" class="app-view hidden">
+    <div class="h-full grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-2.5">
+
+      <!-- Canvas -->
+      <div id="canvas" class="canvas tool-select rounded-2xl border border-slate-200 h-[62vh] lg:h-auto"
+           tabindex="0" role="application"
+           aria-label="Desenho do fluxograma. Tab percorre os blocos, Enter edita, V seleciona, H move a tela, F ajusta a tela."
+           onmousedown="cvDown(event)" onmousemove="cvMove(event)" onmouseup="cvUp(event)" onmouseleave="cvUp(event)"
+           onwheel="cvWheel(event)" onkeydown="cvKey(event)">
+
+        <!-- Título do exemplo -->
+        <div class="absolute top-3 left-1/2 -translate-x-1/2 z-20 hud rounded-xl px-3.5 py-1.5 text-sm font-bold text-slate-800 flex items-center gap-2 max-w-[70%]" onmousedown="event.stopPropagation()">
+          <span id="flowIcon">🔥</span><span id="flowTitle" class="truncate">Quente ou Frio</span>
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm md:text-base font-bold text-slate-900 leading-tight">Estúdio Flow2AI</h1>
-            <span class="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-              Fluxograma &rarr; Especificação .MD
-            </span>
+
+        <!-- Paleta de blocos (fina, expande) -->
+        <div class="palette absolute left-3 top-3 z-20 hud rounded-2xl p-1.5 space-y-0.5" onmousedown="event.stopPropagation()" aria-label="Adicionar bloco">
+          <div class="h-8 flex items-center px-3 text-xs font-bold text-slate-500 whitespace-nowrap"><span aria-hidden="true">＋</span><span class="lbl ml-3">Adicionar bloco</span></div>
+          <button type="button" class="pal-btn" onclick="addBlock('assign')" title="Variável: guarda um valor">
+            <span class="w-5 h-4 shrink-0 rounded-sm" style="background:#f7f7d4;border:2px solid #8c8c5a"></span><span class="lbl">Guardar valor</span></button>
+          <button type="button" class="pal-btn" onclick="addBlock('input')" title="Entrada: pergunta ao usuário">
+            <span class="w-5 h-4 shrink-0 -skew-x-12" style="background:#d4eaf7;border:2px solid #5a7a8c"></span><span class="lbl">Perguntar</span></button>
+          <button type="button" class="pal-btn" onclick="addBlock('output')" title="Saída: mostra na tela">
+            <span class="w-5 h-4 shrink-0 -skew-x-12" style="background:#d8f8d8;border:2px solid #5a8c5a"></span><span class="lbl">Mostrar</span></button>
+          <button type="button" class="pal-btn" onclick="addBlock('if')" title="Decisão: Se / Senão">
+            <span class="w-3.5 h-3.5 shrink-0 rotate-45 ml-0.5 mr-0.5" style="background:#f5d8d8;border:2px solid #8c5a5a"></span><span class="lbl">Decidir</span></button>
+          <button type="button" class="pal-btn" onclick="addBlock('while')" title="Laço: Enquanto">
+            <span class="w-5 h-4 shrink-0 rounded" style="background:#f5e1b8;border:2px solid #8c734b"></span><span class="lbl">Repetir</span></button>
+        </div>
+
+        <!-- Palco com pan/zoom -->
+        <div id="stage" style="transform-origin:0 0; will-change:transform;" class="absolute top-0 left-0">
+          <svg id="flowSvg" xmlns="http://www.w3.org/2000/svg" onclick="svgClick(event)" onkeydown="svgKey(event)"></svg>
+        </div>
+
+        <!-- Estado vazio -->
+        <div id="emptyState" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div class="text-center bg-white/90 border border-dashed border-slate-300 rounded-2xl px-6 py-5 max-w-sm">
+            <div class="text-3xl mb-1">✏️</div>
+            <p class="font-bold text-slate-800">Seu fluxograma está vazio</p>
+            <p class="text-sm text-slate-600 mt-1">Passe o mouse na barra da esquerda e clique em um bloco para começar.</p>
           </div>
-          <p class="text-xs text-slate-500 hidden md:block">Desenhe a lógica visualmente, teste passo a passo e gere seu <code class="text-slate-700">DESIGN.md</code>, <code class="text-slate-700">GEMINI.md</code> ou <code class="text-slate-700">CLAUDE.md</code></p>
+        </div>
+
+        <!-- Barra única inferior -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 hud rounded-2xl p-1.5 flex items-center gap-1 flex-wrap justify-center max-w-[96%]" onmousedown="event.stopPropagation()" role="toolbar" aria-label="Ferramentas">
+          <button type="button" id="tSel" class="hud-btn on" onclick="setTool('select')" title="Selecionar (V)">↖ <span class="hidden sm:inline">Selecionar</span></button>
+          <button type="button" id="tHand" class="hud-btn" onclick="setTool('hand')" title="Mãozinha para mover a tela (H ou segure Espaço)">✋ <span class="hidden sm:inline">Mover</span></button>
+          <span class="w-px h-7 bg-slate-200 mx-0.5"></span>
+          <button type="button" class="hud-btn" onclick="zoomBy(-0.12)" title="Afastar" aria-label="Afastar">－</button>
+          <button type="button" id="zoomLbl" class="hud-btn text-xs" onclick="fitView()" title="Ajustar à tela (F)">100%</button>
+          <button type="button" class="hud-btn" onclick="zoomBy(0.12)" title="Aproximar" aria-label="Aproximar">＋</button>
+          <span class="w-px h-7 bg-slate-200 mx-0.5"></span>
+          <button type="button" id="btnNext" class="hud-btn primary" onclick="simStep()" title="Executa um bloco por vez">▶ Próximo passo</button>
+          <button type="button" class="hud-btn" onclick="simAuto()" title="Executa tudo sozinho">⏩ <span class="hidden sm:inline">Rodar tudo</span></button>
+          <button type="button" class="hud-btn" onclick="simReset()" title="Recomeçar" aria-label="Recomeçar">↺</button>
         </div>
       </div>
 
-      <!-- Abas Principais -->
-      <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200" aria-label="Abas do estúdio">
-        <button type="button" onclick="switchView('studio')" id="nav-studio" class="px-3 py-1.5 rounded-md text-xs font-bold bg-white text-slate-900 shadow-xs cursor-pointer">
-          1. Estúdio &amp; Gerador .MD
-        </button>
-        <button type="button" onclick="switchView('uxlab')" id="nav-uxlab" class="px-3 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
-          2. Laboratório UX (PC / iPad / Celular)
-        </button>
-        <button type="button" onclick="switchView('guide')" id="nav-guide" class="px-3 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
-          3. Por que criar .MD? &amp; Metáforas
-        </button>
-      </nav>
-    </header>
+      <!-- Painel lateral -->
+      <aside class="bg-white border border-slate-200 rounded-2xl flex flex-col min-h-0 overflow-hidden">
 
-    <!-- =================================================================== -->
-    <!-- ABA 1: ESTÚDIO VISUAL + GERADOR DE .MD                              -->
-    <!-- =================================================================== -->
-    <main id="view-studio" class="app-main flex flex-col gap-2.5">
+        <!-- Modo: simulação -->
+        <div id="panelSim" class="flex flex-col min-h-0 flex-1">
+          <div class="px-4 pt-4 pb-3 border-b border-slate-100">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">O que o programa está pensando</h3>
+              <span id="simPill" class="text-xs px-2 py-1 rounded-full font-bold bg-slate-100 text-slate-600">Parado</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">No jargão: <em>memória</em> (variáveis) e <em>saída</em>.</p>
+          </div>
 
-      <!-- FAIXA DE EXEMPLOS VISÍVEIS (Ninguém mais perde os exemplos!) -->
-      <section class="bg-white border border-slate-300 rounded-xl px-3 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0" aria-label="Galeria de Exemplos de Fluxogramas">
-        <span class="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
-          <span>📂 Exemplos:</span>
-        </span>
-        <div id="examplesBar" class="flex items-center gap-1.5"></div>
+          <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-3">
+            <!-- Caixa de entrada durante a simulação -->
+            <form id="simInputBox" class="hidden pop rounded-xl border-2 border-indigo-400 bg-indigo-50 p-3 space-y-2" onsubmit="event.preventDefault(); simSubmit();">
+              <p class="text-sm font-bold text-indigo-900">🎤 O programa está perguntando:</p>
+              <div id="simInputFields" class="space-y-2"></div>
+              <button type="submit" class="w-full h-11 rounded-lg bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Responder</button>
+            </form>
+
+            <!-- Gavetas de variáveis -->
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">📦 Gavetas da memória</p>
+              <div id="varsBox" class="grid grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <!-- Narrativa -->
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">📜 Passo a passo</p>
+              <ol id="logBox" class="space-y-1.5 text-sm"></ol>
+            </div>
+          </div>
+
+          <div class="p-3 border-t border-slate-100 space-y-2">
+            <p class="text-xs text-slate-500 text-center">💡 Clique em um bloco do desenho para mudar o que ele faz.</p>
+            <button type="button" id="btnGoAI" onclick="goStep(3)" class="w-full h-12 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800">Pronto? Leve para a IA →</button>
+          </div>
+        </div>
+
+        <!-- Modo: editor -->
+        <div id="panelEdit" class="hidden flex-col min-h-0 flex-1 pop">
+          <div class="px-4 pt-4 pb-3 border-b border-slate-100 flex items-start justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 flex items-center gap-2"><span id="edSwatch" class="w-4 h-3 inline-block rounded-sm"></span><span id="edTitle">Guardar valor</span></h3>
+              <p id="edJargon" class="text-xs text-slate-500 mt-0.5">No jargão: variável</p>
+            </div>
+            <button type="button" onclick="closeEditor()" class="hud-btn !h-9 !min-w-9 bg-slate-100" aria-label="Fechar editor" title="Fechar (Esc)">✕</button>
+          </div>
+
+          <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-3">
+            <div>
+              <label for="edText" class="block text-sm font-bold text-slate-800 mb-1">O que este bloco faz</label>
+              <textarea id="edText" rows="2" oninput="edSave()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono resize-none focus:outline-none focus:border-blue-600"></textarea>
+            </div>
+
+            <div id="edBranches" class="hidden space-y-2">
+              <div>
+                <label for="edTrue" class="block text-sm font-bold text-emerald-800 mb-1">✓ Se a resposta for SIM</label>
+                <textarea id="edTrue" rows="2" oninput="edSave()" class="w-full px-3 py-2 text-sm border border-emerald-300 bg-emerald-50/40 rounded-lg font-mono resize-none"></textarea>
+              </div>
+              <div>
+                <label for="edFalse" class="block text-sm font-bold text-rose-800 mb-1">✗ Se a resposta for NÃO</label>
+                <textarea id="edFalse" rows="2" oninput="edSave()" class="w-full px-3 py-2 text-sm border border-rose-300 bg-rose-50/40 rounded-lg font-mono resize-none"></textarea>
+              </div>
+              <p class="text-xs text-slate-500">Dica: comece com <code>Mostrar</code> para exibir uma mensagem; senão o bloco vira um cálculo.</p>
+            </div>
+
+            <label id="edLoopWrap" class="flex items-start gap-2 text-sm text-slate-800 cursor-pointer p-2.5 rounded-lg border border-slate-200">
+              <input id="edLoop" type="checkbox" onchange="edSave()" class="mt-0.5 w-4 h-4" />
+              <span><strong>Repetir este passo</strong><br><span class="text-xs text-slate-500">Coloca o bloco dentro da repetição acima (no jargão: laço <em>Enquanto</em>).</span></span>
+            </label>
+
+            <div>
+              <label for="edNote" class="block text-sm font-bold text-slate-800 mb-1">Explique em uma frase</label>
+              <textarea id="edNote" rows="2" oninput="edSave()" placeholder="Para que serve este passo?" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg resize-none"></textarea>
+              <p class="text-xs text-slate-500 mt-0.5">Essa frase vai junto para a IA.</p>
+            </div>
+
+            <div id="edMetaphor" class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-950 leading-snug"></div>
+          </div>
+
+          <div class="p-3 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div class="flex gap-1">
+              <button type="button" onclick="moveBlock(-1)" class="hud-btn bg-slate-100" title="Mover para cima">↑ Subir</button>
+              <button type="button" onclick="moveBlock(1)" class="hud-btn bg-slate-100" title="Mover para baixo">↓ Descer</button>
+            </div>
+            <button type="button" onclick="deleteBlock()" class="hud-btn bg-rose-50 text-rose-700 border border-rose-200">🗑 Excluir</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ===================== ETAPA 3: LEVAR PARA A IA ===================== -->
+  <main id="view-3" class="app-view hidden overflow-y-auto no-scrollbar">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-4 py-2">
+
+      <!-- Esquerda: aparência -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div>
+          <h2 class="text-xl font-extrabold">Como o app vai parecer?</h2>
+          <p class="text-sm text-slate-600">Escolha um estilo. <span class="text-slate-500">(No jargão: o tema do <code>DESIGN.md</code>.)</span></p>
+        </div>
+        <div>
+          <label for="projName" class="block text-sm font-bold text-slate-800 mb-1">Nome do aplicativo</label>
+          <input id="projName" type="text" oninput="renderStep3()" class="w-full h-11 px-3 text-sm border border-slate-300 rounded-lg font-semibold focus:outline-none focus:border-blue-600" />
+        </div>
+        <div id="themeGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Prévia</p>
+          <div id="bigPreview"></div>
+        </div>
       </section>
 
-      <!-- ÁREA CENTRAL DIVIDIDA: CANVAS INTERATIVO (7.5) + GERADOR .MD (4.5) -->
-      <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-
-        <!-- =============================================================== -->
-        <!-- COLUNA ESQUERDA: CANVAS ACESSÍVEL SEM SCROLLBAR (7 COLUNAS)     -->
-        <!-- =============================================================== -->
-        <div id="canvasViewport"
-             tabindex="0"
-             role="application"
-             aria-label="Canvas interativo do fluxograma. Use V para selecionar, H ou Espaço para mover a tela, setas para navegar entre blocos e Enter para editar."
-             class="lg:col-span-7 canvas-viewport cursor-select border border-slate-300 rounded-xl min-h-[480px] lg:min-h-0"
-             onmousedown="onCanvasMouseDown(event)"
-             onmousemove="onCanvasMouseMove(event)"
-             onmouseup="onCanvasMouseUp(event)"
-             onmouseleave="onCanvasMouseUp(event)"
-             onwheel="onCanvasWheel(event)"
-             onkeydown="onCanvasKeyDown(event)">
-
-          <!-- 1. BARRA SUPERIOR FLUTUANTE DO CANVAS: MODO (SELECIONAR / MÃOZINHA) + SIMULADOR -->
-          <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-
-            <!-- Seletor de Ferramenta de Acessibilidade: Selecionar vs Mãozinha -->
-            <div class="hud-glass rounded-xl p-1 flex items-center gap-1 pointer-events-auto" role="toolbar" aria-label="Ferramentas de interação do canvas">
-              <button type="button" id="toolSelectBtn" onclick="setCanvasTool('select')" class="canvas-tool-btn active" title="Modo Selecionar (Tecla V): Clique em um bloco para editar">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 11-7 2 4 7-3 1.5-4-7-6 5.5z"/></svg>
-                <span>Selecionar</span>
-                <kbd class="text-[10px] px-1 bg-slate-200/80 rounded text-slate-600">V</kbd>
-              </button>
-              <button type="button" id="toolHandBtn" onclick="setCanvasTool('hand')" class="canvas-tool-btn" title="Modo Mãozinha (Tecla H ou segure Espaço): Arraste o fluxograma livremente">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v6M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-                <span>Mãozinha</span>
-                <kbd class="text-[10px] px-1 bg-slate-200/80 rounded text-slate-600">H</kbd>
-              </button>
-            </div>
-
-            <!-- Controles de Execução Passo a Passo -->
-            <div class="hud-glass rounded-xl p-1 flex items-center gap-1 pointer-events-auto">
-              <button type="button" onclick="startOrStepSim()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer flex items-center gap-1" title="Executar um passo do fluxograma">
-                <span>▶ Passo</span>
-              </button>
-              <button type="button" onclick="autoRunSim()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer" title="Executar todos os passos automaticamente">
-                <span>⏩ Rodar</span>
-              </button>
-              <button type="button" onclick="resetSim()" class="px-2 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer" title="Reiniciar simulação">
-                <span>⏹</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- 2. PALETA ESQUERDA CLARA: "+ ADICIONAR BLOCO AO FLUXO" -->
-          <aside class="absolute left-3 top-16 z-20 hud-glass rounded-xl p-2 w-40 space-y-1.5 pointer-events-auto" aria-label="Adicionar novo bloco ao fluxograma">
-            <div class="px-1 pt-0.5 pb-1 border-b border-slate-200 flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">+ Novo Bloco</span>
-              <span class="text-xs text-slate-400" title="Adiciona logo abaixo do bloco selecionado">↓</span>
-            </div>
-            <button type="button" onclick="insertBlock('assign')" class="add-block-pill" title="Inserir bloco de Variável ou Cálculo">
-              <span class="w-4 h-3 rounded-xs shrink-0" style="background:#f7f7d4;border:1.5px solid #8c8c5a;"></span>
-              <span>+ Variável</span>
-            </button>
-            <button type="button" onclick="insertBlock('input')" class="add-block-pill" title="Inserir bloco de Entrada de dados (Ler)">
-              <span class="w-4 h-3 shrink-0 -skew-x-12" style="background:#d4eaf7;border:1.5px solid #5a7a8c;"></span>
-              <span>+ Entrada</span>
-            </button>
-            <button type="button" onclick="insertBlock('output')" class="add-block-pill" title="Inserir bloco de Saída na tela (Mostrar)">
-              <span class="w-4 h-3 shrink-0 -skew-x-12" style="background:#d8f8d8;border:1.5px solid #5a8c5a;"></span>
-              <span>+ Saída</span>
-            </button>
-            <button type="button" onclick="insertBlock('while')" class="add-block-pill" title="Inserir bloco de Repetição (Enquanto)">
-              <span class="w-4 h-3 rounded-sm shrink-0" style="background:#f5e1b8;border:1.5px solid #8c734b;"></span>
-              <span>+ Laço</span>
-            </button>
-            <button type="button" onclick="insertBlock('if')" class="add-block-pill" title="Inserir bloco de Decisão (Se / Senão)">
-              <span class="w-3 h-3 rotate-45 shrink-0 ml-0.5 mr-0.5" style="background:#f5d8d8;border:1.5px solid #8c5a5a;"></span>
-              <span>+ Decisão</span>
-            </button>
-            <div class="pt-1 border-t border-slate-200 text-xs text-slate-500 px-1 leading-snug">
-              💡 Clique num bloco do desenho para editá-lo.
-            </div>
-          </aside>
-
-          <!-- 3. CAMADA DO SVG COM PAN & ZOOM SUAVE (SEM SCROLLBAR) -->
-          <div id="panZoomStage" style="transform-origin: 0 0; will-change: transform;" class="w-full h-full flex items-start justify-center pt-14">
-            <svg id="flowSvg" width="500" height="540" viewBox="0 0 500 540" xmlns="http://www.w3.org/2000/svg"></svg>
-          </div>
-
-          <!-- 4. EDITOR DE BLOCO FLUTUANTE (SÓ ABRE QUANDO CLICA EM UM BLOCO!) -->
-          <div id="blockEditorPopover"
-               class="hidden editor-popover absolute top-16 right-3 z-30 w-72 hud-glass rounded-xl p-3.5 space-y-2.5 pointer-events-auto border-blue-300 shadow-lg"
-               onmousedown="event.stopPropagation()">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-              <div>
-                <span class="text-xs font-bold text-blue-700 block">✏️ Editar Bloco</span>
-                <span id="editorTypeBadge" class="text-xs text-slate-500 font-medium">Variável</span>
-              </div>
-              <button type="button" onclick="closeBlockEditor()" class="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs flex items-center justify-center cursor-pointer" title="Fechar editor (Esc)">
-                ✕
-              </button>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">Regra / Expressão do Bloco:</label>
-              <input id="editorMainInput" type="text" oninput="saveNodeEdits()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono text-slate-900 focus:outline-none focus:border-blue-600" />
-            </div>
-
-            <div id="editorIfBranches" class="hidden space-y-2">
-              <div>
-                <label class="block text-xs font-bold text-emerald-700 mb-0.5">Se Verdadeiro (Direita):</label>
-                <input id="editorTrueInput" type="text" oninput="saveNodeEdits()" class="w-full px-2 py-1 text-xs bg-emerald-50/50 border border-emerald-300 rounded-lg font-mono text-slate-900" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-rose-700 mb-0.5">Se Falso (Esquerda):</label>
-                <input id="editorFalseInput" type="text" oninput="saveNodeEdits()" class="w-full px-2 py-1 text-xs bg-rose-50/50 border border-rose-300 rounded-lg font-mono text-slate-900" />
-              </div>
-            </div>
-
-            <div id="editorLoopToggleWrap">
-              <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium cursor-pointer">
-                <input id="editorInLoopCheckbox" type="checkbox" onchange="saveNodeEdits()" class="rounded border-slate-300" />
-                <span>Dentro do Laço <code class="bg-slate-100 px-1 rounded">Enquanto</code></span>
-              </label>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-0.5">Observação para o .MD:</label>
-              <input id="editorNoteInput" type="text" oninput="saveNodeEdits()" class="w-full px-2.5 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-800" placeholder="O que este passo faz?" />
-            </div>
-
-            <div id="editorMetaphorCard" class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-snug"></div>
-
-            <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
-              <div class="flex items-center gap-1">
-                <button type="button" onclick="moveNode(-1)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer" title="Mover para cima">&uarr; Subir</button>
-                <button type="button" onclick="moveNode(1)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer" title="Mover para baixo">&darr; Descer</button>
-              </div>
-              <button type="button" onclick="removeSelectedNode()" class="px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer">
-                🗑 Excluir
-              </button>
-            </div>
-          </div>
-
-          <!-- 5. CONSOLE FLUTUANTE DE SIMULAÇÃO (CANTO INFERIOR ESQUERDO DO CANVAS) -->
-          <div id="simHudCard" class="absolute bottom-3 left-3 z-20 max-w-sm hud-glass rounded-xl p-2.5 pointer-events-auto space-y-2" onmousedown="event.stopPropagation()">
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-xs font-bold text-slate-700 flex items-center gap-1">🔍 Memória &amp; Saída</span>
-              <span id="simStatusPill" class="text-xs px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600">Pronto</span>
-            </div>
-            <div id="simConsoleBox" class="text-xs text-slate-700 font-medium leading-snug">
-              Clique em <strong>▶ Passo</strong> acima para ver o fluxograma funcionando.
-            </div>
-            <div id="watchInlineBar" class="hidden text-xs font-mono bg-slate-900 text-emerald-400 px-2.5 py-1.5 rounded-lg"></div>
-
-            <!-- Input interativo durante a simulação -->
-            <div id="simInteractiveInputBox" class="hidden pt-1 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span id="simInputPromptLabel" class="text-xs font-bold text-indigo-700">Digite um valor:</span>
-                <button type="button" onclick="toggleSimIpadPreview()" id="btnToggleIpadSim" class="text-xs px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold cursor-pointer">
-                  📱 Modo iPad
-                </button>
-              </div>
-              <div id="simInputRow" class="flex items-center gap-1.5">
-                <button type="button" onclick="adjustSimInput(-1)" class="ipad-stepper-btn" style="width:40px;height:40px;min-width:40px;min-height:40px;font-size:18px;">−</button>
-                <input id="simUserValueInput" type="number" inputmode="numeric" value="45"
-                       class="w-24 h-10 px-2 rounded-lg border-2 border-indigo-500 font-mono font-bold text-sm text-center focus:outline-none"
-                       onkeydown="if(event.key==='Enter') confirmSimInput()" />
-                <button type="button" onclick="adjustSimInput(1)" class="ipad-stepper-btn" style="width:40px;height:40px;min-width:40px;min-height:40px;font-size:18px;">+</button>
-                <button type="button" onclick="confirmSimInput()" class="h-10 px-3 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer">
-                  Enviar
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 6. LUPA / CONTROLE DE ZOOM DENTRO DO CANVAS (CANTO INFERIOR DIREITO) -->
-          <div class="absolute bottom-3 right-3 z-20 hud-glass rounded-xl p-1 flex items-center gap-0.5 pointer-events-auto" role="group" aria-label="Controles de Lupa e Zoom do Canvas" onmousedown="event.stopPropagation()">
-            <button type="button" onclick="zoomCanvas(-0.12)" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="Afastar lupa (Diminuir Zoom)">
-              🔍−
-            </button>
-            <button type="button" onclick="fitCanvasToView()" id="zoomPercentBtn" class="px-2 h-8 rounded-lg hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer" title="Clique para centralizar e ajustar à tela (Tecla F)">
-              100%
-            </button>
-            <button type="button" onclick="zoomCanvas(0.12)" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="Aproximar lupa (Aumentar Zoom)">
-              🔍+
-            </button>
-            <div class="w-px h-4 bg-slate-300 mx-0.5"></div>
-            <button type="button" onclick="fitCanvasToView()" class="px-2 h-8 rounded-lg hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer" title="Ajustar fluxograma inteiro na tela (Tecla F)">
-              ⊡ Ajustar
-            </button>
-          </div>
-
+      <!-- Direita: arquivo -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col gap-3">
+        <div>
+          <h2 class="text-xl font-extrabold">Leve para a IA</h2>
+          <p class="text-sm text-slate-600">Escolha o que copiar e cole no ChatGPT, Gemini ou Claude.</p>
         </div>
 
-        <!-- =============================================================== -->
-        <!-- COLUNA DIREITA: TEMAS VISUAIS + GERADOR DE .MD (5 COLUNAS)      -->
-        <!-- =============================================================== -->
-        <div class="lg:col-span-5 bg-white border border-slate-300 rounded-xl p-3.5 flex flex-col justify-between min-h-0 overflow-hidden">
-
-          <div class="space-y-2.5 shrink-0">
-            <!-- Cabeçalho + Ações de Copiar/Baixar -->
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="text-sm font-bold text-slate-900">Gerador de Especificação (<code class="text-blue-700">.MD</code>)</h2>
-                <p class="text-xs text-slate-500">Converte o fluxograma + tema escolhido em instruções prontas</p>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="copyGeneratedMd()" id="btnCopyMd" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer">
-                  📋 Copiar .MD
-                </button>
-                <button type="button" onclick="downloadGeneratedMd()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer" title="Baixar arquivo .md">
-                  ⬇
-                </button>
-              </div>
-            </div>
-
-            <!-- Nome do Projeto -->
-            <div class="flex items-center gap-2">
-              <label for="projectTitleInput" class="text-xs font-bold text-slate-600 shrink-0">Projeto:</label>
-              <input id="projectTitleInput" type="text" value="Jogo Quente ou Frio (1 a 100)" oninput="updateMarkdownPreview()" class="flex-1 px-2.5 py-1 text-xs border border-slate-300 rounded-lg font-semibold text-slate-800 focus:outline-none focus:border-blue-600" />
-            </div>
-
-            <!-- Seletor Visual de 8 Temas -->
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-slate-600">🎨 Escolha o Tema Visual (<code class="text-xs">DESIGN.md</code>):</span>
-                <span id="activeThemeLabel" class="text-xs font-semibold text-blue-700">Noite Índigo</span>
-              </div>
-              <div id="themesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
-            </div>
-
-            <!-- Seletor de Arquivo Gerado -->
-            <div class="flex items-center gap-1 pt-1 border-b border-slate-200 pb-2">
-              <button type="button" onclick="setMdMode('DESIGN.md')" id="md-mode-DESIGN.md" class="md-tab active">DESIGN.md</button>
-              <button type="button" onclick="setMdMode('GEMINI.md')" id="md-mode-GEMINI.md" class="md-tab">GEMINI.md</button>
-              <button type="button" onclick="setMdMode('CLAUDE.md')" id="md-mode-CLAUDE.md" class="md-tab">CLAUDE.md</button>
-              <button type="button" onclick="setMdMode('COMBO')" id="md-mode-COMBO" class="md-tab">🚀 Prompt Completo</button>
-            </div>
-          </div>
-
-          <!-- Área do Markdown (Flexível para ocupar o espaço restante sem estourar a tela) -->
-          <div class="flex-1 min-h-0 my-2 flex flex-col">
-            <textarea id="mdResultArea" readonly
-                      class="w-full flex-1 min-h-[200px] p-3 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 font-mono text-xs leading-relaxed focus:outline-none resize-none no-scrollbar"></textarea>
-          </div>
-
-          <!-- Rodapé Informativo Curto -->
-          <div class="flex items-center justify-between text-xs text-slate-500 shrink-0">
-            <span id="mdFooterHint">💡 Salve na pasta do projeto para guiar a IA automaticamente.</span>
-            <span id="copyFeedbackMsg" class="font-bold text-emerald-600"></span>
-          </div>
-
+        <div class="seg" role="tablist" aria-label="Tipo de arquivo">
+          <button type="button" role="tab" id="seg-COMBO" onclick="setFile('COMBO')">🚀 Tudo junto<small>colar no chat</small></button>
+          <button type="button" role="tab" id="seg-GEMINI.md" onclick="setFile('GEMINI.md')">GEMINI.md<small>as regras</small></button>
+          <button type="button" role="tab" id="seg-CLAUDE.md" onclick="setFile('CLAUDE.md')">CLAUDE.md<small>as regras</small></button>
+          <button type="button" role="tab" id="seg-DESIGN.md" onclick="setFile('DESIGN.md')">DESIGN.md<small>a aparência</small></button>
         </div>
 
+        <div id="fileExplain" class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-sm text-blue-950 leading-snug"></div>
+
+        <button type="button" id="btnCopy" onclick="copyMd()" class="w-full h-14 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-sm">📋 Copiar para a IA</button>
+        <div class="flex items-center justify-between text-sm">
+          <button type="button" onclick="downloadMd()" class="hud-btn bg-slate-100">⬇ Baixar arquivo</button>
+          <span id="copyMsg" class="font-bold text-emerald-700" role="status"></span>
+        </div>
+
+        <details class="rounded-xl border border-slate-200">
+          <summary class="cursor-pointer px-3 py-2.5 text-sm font-bold text-slate-700 min-h-[44px] flex items-center">👀 Ver o texto que vai para a IA</summary>
+          <textarea id="mdOut" readonly class="w-full h-72 p-3 font-mono text-xs leading-relaxed bg-slate-950 text-slate-100 rounded-b-xl resize-none focus:outline-none"></textarea>
+        </details>
+
+        <button type="button" onclick="goStep(2)" class="hud-btn self-start text-slate-600">← Voltar e ajustar o fluxograma</button>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== GUIA (MODAL) ===================== -->
+<div id="guide" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3" onclick="if(event.target===this)closeGuide()" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col pop">
+    <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+      <h2 id="guideTitle" class="text-lg font-extrabold">Por que isso importa?</h2>
+      <div class="seg !p-1" style="min-width:min(100%,520px)">
+        <button type="button" id="g-porque" onclick="guideTab('porque')">Por que criar um .md?</button>
+        <button type="button" id="g-formas" onclick="guideTab('formas')">As 5 formas</button>
+        <button type="button" id="g-telas" onclick="guideTab('telas')">Teste em outras telas</button>
       </div>
-    </main>
+      <button type="button" onclick="closeGuide()" class="hud-btn bg-slate-100" aria-label="Fechar">✕</button>
+    </div>
 
-    <!-- =================================================================== -->
-    <!-- ABA 2: LABORATÓRIO DE UX (COMPUTADOR vs IPAD vs CELULAR)            -->
-    <!-- =================================================================== -->
-    <section id="view-uxlab" class="hidden app-main overflow-y-auto no-scrollbar">
-      <div class="bg-white border border-slate-300 rounded-xl p-5 space-y-4">
-        <div class="border-b border-slate-200 pb-3">
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">Estudo de Caso Prático</span>
-          <h2 class="text-lg font-bold text-slate-900 mt-1">Por que especificamos detalhes de interface no <code class="text-blue-700">DESIGN.md</code>?</h2>
-          <p class="text-xs text-slate-600 mt-0.5">Veja na prática o problema clássico das setinhas nativas do <code class="bg-slate-100 px-1 rounded">&lt;input type="number"&gt;</code> e como adaptamos para cada dispositivo.</p>
+    <div class="flex-1 overflow-y-auto p-5">
+      <!-- Por que .md -->
+      <div id="gp-porque" class="space-y-4">
+        <p class="text-slate-700">Pedir solto no chat funciona para coisas pequenas. Para um projeto, um arquivo <code>.md</code> salvo junto com o código faz a IA trabalhar melhor:</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><p class="font-bold mb-1">🧠 Memória que não se perde</p><p class="text-sm text-slate-700">Em conversas longas a IA esquece regras antigas. O arquivo é lido de novo a cada tarefa.</p></div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><p class="font-bold mb-1">🧩 Lógica separada da aparência</p><p class="text-sm text-slate-700"><code>GEMINI.md</code> / <code>CLAUDE.md</code> dizem <em>como funciona</em>. <code>DESIGN.md</code> diz <em>como parece</em>.</p></div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><p class="font-bold mb-1">♻️ Fácil de mudar</p><p class="text-sm text-slate-700">Mudou uma regra? Ajuste o desenho, copie de novo, e a IA atualiza o projeto sem você explicar tudo do zero.</p></div>
         </div>
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-950"><strong>Metáfora:</strong> pedir no chat é gritar instruções de longe para o pedreiro. Entregar o fluxograma + os arquivos <code>.md</code> é entregar a planta da casa na mão dele.</div>
+      </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <!-- Problema sem DESIGN.md -->
-          <div class="lg:col-span-5 p-4 rounded-xl border-2 border-rose-300 bg-rose-50/40 space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase text-rose-700">❌ Sem DESIGN.md</span>
-              <span class="text-xs px-2 py-0.5 rounded bg-rose-200 text-rose-900 font-semibold">Setinha Nativa Quebrada</span>
-            </div>
-            <div class="p-4 rounded-xl bg-[#181b28] border border-slate-700 flex items-center gap-3">
-              <div class="flex-1 flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#090d16] border-2 border-indigo-500/80">
-                <span class="text-slate-400 text-sm">42</span>
-                <span class="inline-flex flex-col items-center justify-center bg-white text-slate-600 px-1 py-0.5 text-xs leading-none rounded-xs border border-slate-300 select-none">
-                  <span>▲</span><span>▼</span>
-                </span>
+      <!-- Formas -->
+      <div id="gp-formas" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+
+      <!-- Telas -->
+      <div id="gp-telas" class="hidden space-y-4">
+        <p class="text-slate-700">Um detalhe que a IA costuma errar sem um <code>DESIGN.md</code>: as setinhas minúsculas do campo de número. Teste o mesmo jogo em três telas:</p>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl border-2 border-rose-300 bg-rose-50/50 space-y-3">
+            <p class="font-bold text-rose-800">❌ Sem DESIGN.md</p>
+            <div class="p-4 rounded-xl bg-[#181b28] flex items-center gap-3">
+              <div class="flex-1 flex items-center justify-between px-3 h-12 rounded-xl bg-[#090d16] border-2 border-indigo-500">
+                <span class="text-slate-100 font-bold">42</span>
+                <span class="inline-flex flex-col bg-white text-slate-600 px-1 text-xs leading-none rounded-sm"><span>▲</span><span>▼</span></span>
               </div>
-              <button type="button" class="px-4 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm">Enviar</button>
+              <span class="px-4 h-12 inline-flex items-center rounded-xl bg-indigo-600 text-white font-bold text-sm">Enviar</span>
             </div>
-            <ul class="text-xs text-rose-900 space-y-1 list-disc pl-4">
-              <li><strong>Computador:</strong> Polui o campo sem necessidade (o usuário digita no teclado).</li>
-              <li><strong>iPad / Tablet:</strong> Minúsculo demais para acertar com a ponta do dedo.</li>
-              <li><strong>Celular:</strong> Desperdício de espaço horizontal (o teclado numérico já abre sozinho).</li>
+            <ul class="text-sm text-rose-900 list-disc pl-5 space-y-1">
+              <li><strong>Computador:</strong> polui o campo (o teclado já resolve).</li>
+              <li><strong>iPad:</strong> pequeno demais para o dedo.</li>
+              <li><strong>Celular:</strong> ocupa espaço; o teclado numérico já abre sozinho.</li>
             </ul>
           </div>
-
-          <!-- Solução com DESIGN.md -->
-          <div class="lg:col-span-7 p-4 rounded-xl border-2 border-emerald-400 bg-emerald-50/30 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold uppercase text-emerald-800">✅ Com DESIGN.md — Jogue e alterne o dispositivo:</span>
-              <div class="flex items-center gap-1 bg-white p-1 rounded-lg border border-slate-300">
-                <button type="button" onclick="setDevicePreview('desktop')" id="dev-btn-desktop" class="px-2.5 py-1 rounded text-xs font-bold bg-indigo-600 text-white cursor-pointer">💻 Computador</button>
-                <button type="button" onclick="setDevicePreview('ipad')" id="dev-btn-ipad" class="px-2.5 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">📱 iPad (48px p/ Dedo)</button>
-                <button type="button" onclick="setDevicePreview('mobile')" id="dev-btn-mobile" class="px-2.5 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">📱 Celular</button>
+          <div class="p-4 rounded-xl border-2 border-emerald-400 bg-emerald-50/40 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <p class="font-bold text-emerald-800">✅ Com DESIGN.md</p>
+              <div class="seg !p-1">
+                <button type="button" id="dev-pc" onclick="setDevice('pc')">💻 PC</button>
+                <button type="button" id="dev-ipad" onclick="setDevice('ipad')">📱 iPad</button>
+                <button type="button" id="dev-cel" onclick="setDevice('cel')">📱 Celular</button>
               </div>
             </div>
-
-            <div id="deviceRuleExplanation" class="p-2.5 rounded-lg bg-white border border-emerald-200 text-xs text-slate-700">
-              💻 <strong>Computador (&gt; 1024px):</strong> Campo limpo sem setas nativas nem botões extras. Digitação rápida no teclado.
-            </div>
-
-            <div id="liveGameContainer" class="force-desktop-mode p-4 rounded-2xl bg-[#181b28] text-white border border-slate-700 space-y-3 shadow-md">
-              <div class="flex items-center justify-between">
-                <h4 class="text-sm font-bold text-white">🔥 Jogo Quente ou Frio (1 a 100)</h4>
-                <button type="button" onclick="resetLiveGame()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-600 cursor-pointer">
-                  🔄 Novo Número
-                </button>
+            <p id="devRule" class="text-sm text-slate-700"></p>
+            <div id="labGame" class="force-pc p-4 rounded-xl bg-[#181b28] text-white space-y-3">
+              <div id="labFeedback" class="p-3 rounded-xl text-center font-bold text-sm bg-slate-800 border border-slate-600">🎯 Chute um número de 1 a 100</div>
+              <div class="flex items-center gap-2">
+                <button type="button" class="touch-step" onclick="labStep(-1)" aria-label="Diminuir">−</button>
+                <input id="labInput" type="number" inputmode="numeric" min="1" max="100" placeholder="1 a 100" aria-label="Seu palpite"
+                       class="flex-1 min-w-0 h-12 px-4 rounded-xl text-base font-bold bg-[#090d16] text-white border-2 border-indigo-500 focus:outline-none"
+                       onkeydown="if(event.key==='Enter')labPlay()" />
+                <button type="button" class="touch-step" onclick="labStep(1)" aria-label="Aumentar">+</button>
+                <button type="button" onclick="labPlay()" class="h-12 px-5 rounded-xl bg-indigo-500 font-bold text-sm">Enviar</button>
               </div>
-
-              <div id="liveGameFeedback" style="background:#1e293b;border:1px solid #334155;" class="p-3 rounded-xl text-center font-bold text-sm text-slate-200">
-                🎯 Chute um número de 1 a 100 para testar!
-              </div>
-
-              <div class="flex items-center gap-2.5">
-                <button type="button" onclick="stepLiveGuess(-1)" class="ipad-stepper-btn">−</button>
-                <input id="liveGuessInput" type="number" inputmode="numeric" min="1" max="100" placeholder="Digite de 1 a 100..."
-                       style="background:#090d16;color:#ffffff;border:2px solid #6366f1;height:48px;"
-                       class="flex-1 px-4 rounded-xl text-base font-bold focus:outline-none"
-                       onkeydown="if(event.key==='Enter') playLiveTurn()" />
-                <button type="button" onclick="stepLiveGuess(1)" class="ipad-stepper-btn">+</button>
-                <button type="button" onclick="playLiveTurn()" style="height:48px;background:#5b54f6;color:#ffffff;" class="px-5 rounded-xl font-bold text-sm hover:opacity-95 cursor-pointer">
-                  Enviar
-                </button>
-              </div>
-
-              <div class="flex items-center justify-between text-xs text-slate-400">
-                <span id="liveAttemptsText">Tentativas: 0</span>
-                <span>🔥 Muito Quente (&le;5) • ☀️ Quente (&le;15) • ❄️ Frio (&le;30) • 🥶 Muito Frio (&gt;30)</span>
-              </div>
+              <div class="flex justify-between text-xs text-slate-300"><span id="labTries">Tentativas: 0</span><button type="button" onclick="labReset()" class="underline">Novo número</button></div>
             </div>
           </div>
         </div>
       </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- ABA 3: POR QUE CRIAR UM .MD? + METÁFORAS DO JARGÃO                  -->
-    <!-- =================================================================== -->
-    <section id="view-guide" class="hidden app-main overflow-y-auto no-scrollbar">
-      <div class="bg-white border border-slate-300 rounded-xl p-5 space-y-5">
-
-        <!-- Resposta Direta: Por que criar um .MD? -->
-        <div class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
-          <h2 class="text-base font-bold text-blue-950">🧭 Por que devo criar um arquivo <code>.md</code> (<code>DESIGN.md</code>, <code>GEMINI.md</code>, <code>CLAUDE.md</code>) em vez de só pedir no chat?</h2>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-            <div class="bg-white p-3 rounded-lg border border-blue-100 text-xs text-slate-700 leading-relaxed">
-              <strong class="text-blue-900 block mb-1">1. Memória que não se perde</strong>
-              Em conversas longas no chat, a IA esquece regras antigas. Já o arquivo <code>.md</code> salvo no projeto é lido em <strong>toda tarefa</strong>, mantendo a IA fiel ao seu fluxograma.
-            </div>
-            <div class="bg-white p-3 rounded-lg border border-blue-100 text-xs text-slate-700 leading-relaxed">
-              <strong class="text-blue-900 block mb-1">2. Lógica separada do Visual</strong>
-              O <code>GEMINI.md</code> / <code>CLAUDE.md</code> cuida de <strong>como funciona</strong> (regras e cálculos). O <code>DESIGN.md</code> cuida de <strong>como parece</strong> (temas, cores e botões táteis).
-            </div>
-            <div class="bg-white p-3 rounded-lg border border-blue-100 text-xs text-slate-700 leading-relaxed">
-              <strong class="text-blue-900 block mb-1">3. Fácil de atualizar e reutilizar</strong>
-              Mudou de ideia sobre uma regra ou tema? Basta ajustar no fluxograma e copiar o <code>.md</code> atualizado, sem precisar explicar o projeto inteiro do zero!
-            </div>
-          </div>
-        </div>
-
-        <!-- Cards de Metáforas -->
-        <div>
-          <h3 class="text-sm font-bold text-slate-900 mb-3">🧠 As 5 Formas do Fluxograma Explicadas com Metáforas</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-              <span style="background:#e8d5f5;border:1px solid #7a5c91;color:#2e1065;" class="px-2 py-0.5 rounded-full text-xs font-bold inline-block">Pílula • Início / Fim</span>
-              <p class="text-xs text-slate-700"><strong>🚪 Porta da Loja:</strong> Marca exatamente onde o programa abre e onde encerra.</p>
-            </div>
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-              <span style="background:#f7f7d4;border:1px solid #8c8c5a;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Retângulo • Variável</span>
-              <p class="text-xs text-slate-700"><strong>📦 Gaveta com Etiqueta:</strong> Guarda valores na memória, como <code>secreto</code> ou <code>pontos</code>.</p>
-            </div>
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-              <span style="background:#d4eaf7;border:1px solid #5a7a8c;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Paralelogramo • Ler/Mostrar</span>
-              <p class="text-xs text-slate-700"><strong>🎤 Ouvido e Voz:</strong> Azul escuta o usuário (<code>Ler</code>); verde responde na tela (<code>Mostrar</code>).</p>
-            </div>
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-              <span style="background:#f5e1b8;border:1px solid #8c734b;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Hexágono • Laço</span>
-              <p class="text-xs text-slate-700"><strong>🔄 Esconde-Esconde:</strong> Repete as etapas enquanto a condição ainda for verdadeira.</p>
-            </div>
-            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-              <span style="background:#f5d8d8;border:1px solid #8c5a5a;color:#1e293b;" class="px-2 py-0.5 rounded text-xs font-bold inline-block">Losango • Decisão</span>
-              <p class="text-xs text-slate-700"><strong>🚦 Bifurcação:</strong> Faz uma pergunta e escolhe entre o caminho Verdadeiro ou Falso.</p>
-            </div>
-          </div>
-        </div>
-
-      </div>
-    </section>
-
+    </div>
   </div>
+</div>
 
-  <script>
-    // =========================================================================
-    // 1. CATÁLOGO DE 8 EXEMPLOS VISÍVEIS E PRÁTICOS
-    // =========================================================================
-    const PRESETS = {
-      quente_frio: {
-        icon: "🔥",
-        shortName: "Quente ou Frio",
-        title: "Jogo Quente ou Frio (1 a 100)",
-        theme: "indigo_night",
-        nodes: [
-          { id: "n1", type: "assign", text: "secreto = aleatorio(100) + 1",            inLoop: false, note: "Sorteia um número secreto inteiro entre 1 e 100" },
-          { id: "n2", type: "output", text: "Mostrar \"Adivinhe de 1 a 100\"",         inLoop: false, note: "Convite inicial na tela" },
-          { id: "n3", type: "while",  text: "palpite != secreto",                      inLoop: false, note: "Enquanto não acertar o número secreto, repete o turno" },
-          { id: "n4", type: "input",  text: "Ler palpite",                             inLoop: true,  note: "Lê o número do jogador" },
-          { id: "n5", type: "assign", text: "diferenca = distancia(secreto, palpite)", inLoop: true,  note: "Calcula quão perto o palpite chegou do segredo" },
-          { id: "n6", type: "if",     text: "diferenca <= 15",                         inLoop: true,  trueText: "🔥 Muito Quente (<=5) / ☀️ Quente", falseText: "❄️ Frio (<=30) / 🥶 Muito Frio", note: "Dá dica de temperatura conforme a proximidade" },
-          { id: "n7", type: "output", text: "Mostrar \"🎉 Você Acertou!\"",            inLoop: false, note: "Exibe tela de vitória e total de tentativas" }
-        ]
-      },
-      desconto: {
-        icon: "🛒",
-        shortName: "Cupom & Frete",
-        title: "Calculadora de Cupom VIP e Frete Grátis",
-        theme: "linear_minimal",
-        nodes: [
-          { id: "d1", type: "input",  text: "Ler valorCompra, clienteVIP",    inLoop: false, note: "Recebe o valor do carrinho e se possui assinatura VIP" },
-          { id: "d2", type: "if",     text: "clienteVIP == Verdadeiro",       inLoop: false, trueText: "desconto = 15%", falseText: "desconto = 0%", note: "Aplica 15% de desconto imediato para VIPs" },
-          { id: "d3", type: "assign", text: "subtotal = valorCompra - desconto", inLoop: false, note: "Atualiza o valor com desconto" },
-          { id: "d4", type: "if",     text: "subtotal >= 150",                inLoop: false, trueText: "Mostrar \"Frete Grátis\"", falseText: "subtotal = subtotal + 20", note: "Compras a partir de R$ 150 ganham frete grátis" },
-          { id: "d5", type: "output", text: "Mostrar Resumo e Total",         inLoop: false, note: "Exibe economia obtida e valor final" }
-        ]
-      },
-      triagem: {
-        icon: "🤖",
-        shortName: "Triagem com IA",
-        title: "Central de Triagem de Chamados com IA",
-        theme: "glass_modern",
-        nodes: [
-          { id: "t1", type: "input",  text: "Ler relatoCliente",              inLoop: false, note: "Caixa de texto onde o cliente relata o ocorrido" },
-          { id: "t2", type: "assign", text: "analise = classificarUrgencia()", inLoop: false, note: "Identifica categoria, sentimento e grau de risco" },
-          { id: "t3", type: "if",     text: "urgencia == \"ALTA\"",           inLoop: false, trueText: "Prioridade Crítica", falseText: "Atendimento Padrão", note: "Separa incidentes urgentes de dúvidas rápidas" },
-          { id: "t4", type: "output", text: "Mostrar Etiqueta + Resposta",    inLoop: false, note: "Gera sugestão de resposta pronta para revisão" }
-        ]
-      },
-      quiz: {
-        icon: "🧠",
-        shortName: "Quiz Estudos",
-        title: "Quiz Interativo com Placar e Feedback",
-        theme: "duolingo_pop",
-        nodes: [
-          { id: "q1", type: "assign", text: "pontos = 0",                     inLoop: false, note: "Inicia o placar zerado" },
-          { id: "q2", type: "while",  text: "restamPerguntas",                inLoop: false, note: "Percorre todas as questões da rodada" },
-          { id: "q3", type: "input",  text: "Ler alternativaEscolhida",       inLoop: true,  note: "Jogador clica em uma das opções" },
-          { id: "q4", type: "if",     text: "alternativa == correta",         inLoop: true,  trueText: "pontos = pontos + 10", falseText: "Mostrar Explicação", note: "Pontua acertos e ensina na hora em caso de erro" },
-          { id: "q5", type: "output", text: "Mostrar Medalha e Pontos",       inLoop: false, note: "Resumo de desempenho no final" }
-        ]
-      },
-      emprestimo: {
-        icon: "💰",
-        shortName: "Empréstimo",
-        title: "Simulador de Aprovação de Crédito (Regra dos 30%)",
-        theme: "editorial_warm",
-        nodes: [
-          { id: "e1", type: "input",  text: "Ler rendaMensal, valorParcela",  inLoop: false, note: "Usuário informa renda líquida e parcela desejada" },
-          { id: "e2", type: "assign", text: "limite = rendaMensal * 0.30",    inLoop: false, note: "Calcula o teto saudável de 30% da renda" },
-          { id: "e3", type: "if",     text: "valorParcela <= limite",         inLoop: false, trueText: "Mostrar \"Crédito Aprovado\"", falseText: "Sugerir Mais Parcelas", note: "Aprova se couber no bolso ou sugere ajuste" },
-          { id: "e4", type: "output", text: "Mostrar Gráfico de Renda",       inLoop: false, note: "Barra visual mostrando comprometimento da renda" }
-        ]
-      },
-      login: {
-        icon: "🔐",
-        shortName: "Login Seguro",
-        title: "Validador de Senha com Limite de 3 Tentativas",
-        theme: "neobrutal",
-        nodes: [
-          { id: "l1", type: "assign", text: "erros = 0",                      inLoop: false, note: "Zera contador de falhas de autenticação" },
-          { id: "l2", type: "while",  text: "erros < 3 E naoAutenticado",     inLoop: false, note: "Permite tentar enquanto não estourar 3 erros" },
-          { id: "l3", type: "input",  text: "Ler senhaDigitada",              inLoop: true,  note: "Campo de senha com botão mostrar/ocultar" },
-          { id: "l4", type: "if",     text: "senhaDigitada == senhaCorreta",  inLoop: true,  trueText: "Liberar Painel", falseText: "erros = erros + 1", note: "Valida credencial ou incrementa alerta de tentativa" },
-          { id: "l5", type: "output", text: "Mostrar Status do Acesso",       inLoop: false, note: "Exibe Boas-vindas ou tela de Conta Bloqueada" }
-        ]
-      },
-      pomodoro: {
-        icon: "🍅",
-        shortName: "Pomodoro",
-        title: "Temporizador Pomodoro com Ciclos de Descanso",
-        theme: "flowgorithm",
-        nodes: [
-          { id: "p1", type: "input",  text: "Ler tarefaAtual",                inLoop: false, note: "Define qual atividade será focada nos 25 min" },
-          { id: "p2", type: "while",  text: "segundosRestantes > 0",          inLoop: false, note: "Mantém o relógio regressivo ativo" },
-          { id: "p3", type: "assign", text: "segundosRestantes = segundos - 1", inLoop: true, note: "Atualiza o anel visual de progresso" },
-          { id: "p4", type: "if",     text: "ciclosCompletos == 4",           inLoop: false, trueText: "Pausa Longa (15 min)", falseText: "Pausa Curta (5 min)", note: "Recompensa com pausa maior a cada 4 blocos" },
-          { id: "p5", type: "output", text: "Mostrar Alerta Sonoro e Visual", inLoop: false, note: "Notifica fim do ciclo" }
-        ]
-      },
-      agua: {
-        icon: "💧",
-        shortName: "Meta de Água",
-        title: "Rastreador Diário de Hidratação por Peso",
-        theme: "retro_arcade",
-        nodes: [
-          { id: "a1", type: "input",  text: "Ler pesoCorporalKg",             inLoop: false, note: "Lê o peso da pessoa para personalizar a meta" },
-          { id: "a2", type: "assign", text: "metaMl = pesoCorporalKg * 35",   inLoop: false, note: "Fórmula de 35 ml por quilo corporal" },
-          { id: "a3", type: "while",  text: "consumidoMl < metaMl",           inLoop: false, note: "Acompanha os copos bebidos ao longo do dia" },
-          { id: "a4", type: "input",  text: "Ler novoCopo250ml",              inLoop: true,  note: "Botão rápido +250 ml a cada copo" },
-          { id: "a5", type: "output", text: "Mostrar \"Meta Batida! 💧\"",    inLoop: false, note: "Celebra quando atinge 100% da hidratação" }
-        ]
-      }
-    };
+<!-- ===================== TOUR ===================== -->
+<div id="tourCard" class="hidden fixed z-[60] w-80 bg-slate-900 text-white rounded-2xl p-4 shadow-2xl pop" role="dialog" aria-live="polite">
+  <p id="tourStep" class="text-xs font-bold text-emerald-300 mb-1"></p>
+  <p id="tourText" class="text-sm leading-snug"></p>
+  <div class="flex justify-between items-center mt-3">
+    <button type="button" onclick="endTour()" class="text-sm text-slate-300 underline min-h-[44px] px-1">Pular</button>
+    <button type="button" id="tourNextBtn" onclick="tourNext()" class="h-11 px-4 rounded-lg bg-emerald-500 text-slate-900 font-bold text-sm">Próximo</button>
+  </div>
+</div>
 
-    // =========================================================================
-    // 2. CATÁLOGO DE 8 TEMAS VISUAIS PARA O DESIGN.MD
-    // =========================================================================
-    const THEMES = {
-      indigo_night: {
-        name: "Noite Índigo",
-        colors: ["#181b28", "#6366f1", "#10b981"],
-        desc: "Tema escuro elegante (#181B28), superfícies #090D16, destaque Índigo (#6366F1) e alertas vibrantes de alto contraste."
-      },
-      flowgorithm: {
-        name: "Flowgorithm",
-        colors: ["#f7f7d4", "#d4eaf7", "#f5d8d8"],
-        desc: "Paleta pastel didática inspirada no Flowgorithm: fundo claro (#FAFAFA), cartões suaves em amarelo, azul, verde e rosa com bordas nítidas."
-      },
-      linear_minimal: {
-        name: "Minimalista",
-        colors: ["#ffffff", "#0f172a", "#3b82f6"],
-        desc: "Estética ultra-limpa estilo Linear/Apple: fundo #F8FAFC, card branco puro, bordas finas #E2E8F0 e tipografia refinada."
-      },
-      duolingo_pop: {
-        name: "Gamificado",
-        colors: ["#58cc02", "#ffc800", "#1cb0f6"],
-        desc: "Visual alegre e tátil estilo Duolingo: botões arredondados com borda inferior 3D, barra de progresso animada e conquistas."
-      },
-      neobrutal: {
-        name: "Neobrutalismo",
-        colors: ["#fde047", "#f472b6", "#000000"],
-        desc: "Estilo Neobrutalista Pop: bordas pretas sólidas de 2px (#000000), sombras duras deslocadas (4px 4px 0 #000) e cores vibrantes."
-      },
-      glass_modern: {
-        name: "Vidro Suave",
-        colors: ["#e0e7ff", "#818cf8", "#38bdf8"],
-        desc: "Glassmorphism moderno: gradiente suave de fundo com painéis translúcidos (backdrop-blur), cantos arredondados 20px e leveza visual."
-      },
-      retro_arcade: {
-        name: "Retrô Arcade",
-        colors: ["#090d16", "#22c55e", "#f59e0b"],
-        desc: "Estética Terminal / Arcade retrô: fundo escuro profundo com tipografia monoespaçada, indicadores verde-fósforo (#22C55E) e âmbar."
-      },
-      editorial_warm: {
-        name: "Papel Quente",
-        colors: ["#faf7f2", "#d97706", "#292524"],
-        desc: "Estilo Editorial / Notion aconchegante: tons creme de papel (#FAF7F2), texto grafite quente (#292524) e acentos terracota/âmbar."
-      }
-    };
+<script>
+// ============================================================================
+// FORMAS DOS BLOCOS (nome simples na frente, jargão como dica)
+// ============================================================================
+const SHAPES = {
+  assign: { name: "Guardar valor", jargon: "variável / atribuição", fill: "#f7f7d4", stroke: "#8c8c5a",
+            metaphor: "📦 <strong>Gaveta com etiqueta:</strong> guarda ou calcula um valor na memória do programa." },
+  input:  { name: "Perguntar", jargon: "entrada (input)", fill: "#d4eaf7", stroke: "#5a7a8c",
+            metaphor: "🎤 <strong>Ouvido do app:</strong> o programa para e espera o usuário digitar ou escolher algo." },
+  output: { name: "Mostrar", jargon: "saída (output)", fill: "#d8f8d8", stroke: "#5a8c5a",
+            metaphor: "📢 <strong>Voz do app:</strong> exibe uma mensagem ou resultado na tela." },
+  if:     { name: "Decidir", jargon: "decisão (se / senão)", fill: "#f5d8d8", stroke: "#8c5a5a",
+            metaphor: "🚦 <strong>Bifurcação:</strong> faz uma pergunta de sim ou não e segue só por um dos caminhos." },
+  while:  { name: "Repetir", jargon: "laço (enquanto)", fill: "#f5e1b8", stroke: "#8c734b",
+            metaphor: "🔄 <strong>Esconde-esconde:</strong> enquanto a pergunta for SIM, repete os passos marcados; quando for NÃO, segue em frente." }
+};
 
-    const BLOCK_META = {
-      assign: {
-        label: "Retângulo • Variável / Cálculo",
-        metaphor: "📦 <strong>Gaveta Etiquetada:</strong> Guarda ou atualiza uma informação na memória."
-      },
-      input: {
-        label: "Paralelogramo Azul • Entrada (Ler)",
-        metaphor: "🎤 <strong>Ouvido do App:</strong> Recebe um valor digitado ou clicado pelo usuário."
-      },
-      output: {
-        label: "Paralelogramo Verde • Saída (Mostrar)",
-        metaphor: "📢 <strong>Voz do App:</strong> Exibe um resultado, dica ou alerta visual na tela."
-      },
-      while: {
-        label: "Hexágono Laranja • Laço (Enquanto)",
-        metaphor: "🔄 <strong>Repetição:</strong> Enquanto a condição for Verdadeira, repete o ramo da direita."
-      },
-      if: {
-        label: "Losango Rosa • Decisão (Se / Senão)",
-        metaphor: "🚦 <strong>Bifurcação:</strong> Avalia a regra e escolhe entre Verdadeiro (direita) ou Falso (esquerda)."
-      }
-    };
+const brl = n => "R$ " + Number(n || 0).toFixed(2).replace(".", ",");
 
-    // Estado Principal
-    let activePresetKey = "quente_frio";
-    let activeThemeKey = "indigo_night";
-    let nodes = JSON.parse(JSON.stringify(PRESETS.quente_frio.nodes));
-    let selectedIdx = -1; // Nenhum editor aberto inicialmente!
-    let editorOpen = false;
-    let currentMdMode = "DESIGN.md";
+// ============================================================================
+// EXEMPLOS (cada um com a sua própria simulação)
+// ============================================================================
+const QUIZ = [
+  { q: "Qual forma representa uma decisão?", opts: ["A) Losango", "B) Retângulo", "C) Pílula"], ok: "A", why: "O losango faz uma pergunta de sim ou não." },
+  { q: "Qual bloco repete passos?",          opts: ["A) Mostrar", "B) Repetir (laço)", "C) Perguntar"], ok: "B", why: "O laço Enquanto repete enquanto a resposta for sim." },
+  { q: "Onde a IA lê as regras do projeto?",  opts: ["A) GEMINI.md", "B) foto.png", "C) senha.txt"], ok: "A", why: "Arquivos .md guardam as regras para a IA." }
+];
 
-    // Estado do Canvas (Pan, Zoom e Ferramenta Selecionar / Mãozinha)
-    let canvasTool = "select"; // 'select' | 'hand'
-    let spacePressed = false;
-    let isPanning = false;
-    let didDrag = false;
-    let panStartX = 0, panStartY = 0;
-    let panX = 30, panY = 6;
-    let zoom = 0.95;
+const PRESETS = {
+  quente_frio: {
+    icon: "🔥", name: "Quente ou Frio", level: "Fácil", theme: "indigo_night",
+    title: "Jogo Quente ou Frio (1 a 100)",
+    desc: "Adivinhe o número secreto. O jogo diz se você está quente ou frio.",
+    watch: [["secreto","Número secreto"],["palpite","Palpite"],["diferenca","Distância"],["tentativas","Tentativas"]],
+    nodes: [
+      // [BLOCO 1: VARIÁVEL]
+      { type: "assign", text: "secreto = aleatorio(100) + 1", note: "Sorteia um número secreto entre 1 e 100",
+        run: v => { v.secreto = 42; v.tentativas = 0; return "Sorteou o número secreto. Nesta simulação ele é 42."; } },
+      // [BLOCO 2: SAÍDA]
+      { type: "output", text: 'Mostrar "Adivinhe o número de 1 a 100"', note: "Convite inicial na tela",
+        run: () => 'Mostrou na tela: "Adivinhe o número de 1 a 100".' },
+      // [BLOCO 3: LAÇO ENQUANTO]
+      { type: "while", text: "palpite != secreto", note: "Enquanto não acertar, o jogo continua",
+        cond: v => v.palpite === undefined || v.palpite !== v.secreto,
+        say: (v, ok) => ok ? (v.palpite === undefined ? "Ainda não houve palpite, então entra na repetição." : `${v.palpite} é diferente de ${v.secreto}? Sim → repete.`) : `${v.palpite} é o número secreto! Sai da repetição.` },
+      { type: "input", text: "Ler palpite", inLoop: true, note: "Lê o número digitado pelo jogador",
+        ask: [{ key: "palpite", label: "Seu palpite (1 a 100)", kind: "number", def: 45, auto: [80, 60, 45, 40, 42] }],
+        run: v => { v.tentativas++; return `Leu o palpite: ${v.palpite}.`; } },
+      { type: "assign", text: "diferenca = distancia(secreto, palpite)", inLoop: true, note: "Calcula o quão perto o palpite está",
+        run: v => { v.diferenca = Math.abs(v.secreto - v.palpite); return `Calculou a distância: |${v.secreto} − ${v.palpite}| = ${v.diferenca}.`; } },
+      // [BLOCO 4: DECISÃO SE/SENÃO]
+      { type: "if", text: "diferenca <= 15", inLoop: true, note: "Dá a dica de temperatura",
+        trueText: 'Mostrar "🔥 Muito Quente!" (≤5) ou "☀️ Quente!"', falseText: 'Mostrar "❄️ Frio!" (≤30) ou "🥶 Muito Frio!"',
+        cond: v => v.diferenca <= 15,
+        say: (v, ok) => {
+          if (v.diferenca === 0) return "Distância 0 é ≤ 15? Sim → 🎯 Acertou em cheio!";
+          const t = ok ? (v.diferenca <= 5 ? "🔥 Muito Quente!" : "☀️ Quente!") : (v.diferenca <= 30 ? "❄️ Frio!" : "🥶 Muito Frio!");
+          return `Distância ${v.diferenca} é ≤ 15? ${ok ? "Sim" : "Não"} → mostrou ${t}`;
+        } },
+      { type: "output", text: 'Mostrar "🎉 Você Acertou!" e as tentativas', note: "Tela de vitória",
+        run: v => `Mostrou: "🎉 Você Acertou!" em ${v.tentativas} tentativa(s).` }
+    ]
+  },
 
-    // Estado da Simulação
-    let simIdx = -1;
-    let simTimer = null;
-    let simWaitingInput = false;
-    let simIpadMode = false;
-    let simVars = { secreto: 42, palpite: "?", diferenca: "?", tentativas: 0, dica: "Pronto" };
+  desconto: {
+    icon: "🛒", name: "Cupom & Frete", level: "Fácil", theme: "linear_minimal",
+    title: "Calculadora de Cupom VIP e Frete Grátis",
+    desc: "Calcula desconto para clientes VIP e frete grátis acima de R$ 150.",
+    watch: [["valorCompra","Valor da compra",brl],["clienteVIP","Cliente VIP?",x => x === undefined ? undefined : (x ? "Sim" : "Não")],["desconto","Desconto",brl],["subtotal","Total",brl]],
+    nodes: [
+      { type: "input", text: "Ler valorCompra, clienteVIP", note: "Valor do carrinho e se o cliente é VIP",
+        ask: [{ key: "valorCompra", label: "Valor da compra (R$)", kind: "number", def: 160, auto: [160] },
+              { key: "clienteVIP", label: "É cliente VIP?", kind: "yesno", def: true, auto: [true] }],
+        run: v => `Leu: compra de ${brl(v.valorCompra)}, cliente VIP: ${v.clienteVIP ? "sim" : "não"}.` },
+      { type: "if", text: "clienteVIP == Verdadeiro", note: "VIP ganha 15% de desconto",
+        trueText: "desconto = valorCompra × 15%", falseText: "desconto = 0",
+        cond: v => !!v.clienteVIP,
+        effect: (v, ok) => { v.desconto = ok ? +(v.valorCompra * 0.15).toFixed(2) : 0; },
+        say: (v, ok) => `É cliente VIP? ${ok ? "Sim" : "Não"} → desconto de ${brl(v.desconto)}.` },
+      { type: "assign", text: "subtotal = valorCompra - desconto", note: "Valor com desconto",
+        run: v => { v.subtotal = +(v.valorCompra - v.desconto).toFixed(2); return `Calculou o total: ${brl(v.valorCompra)} − ${brl(v.desconto)} = ${brl(v.subtotal)}.`; } },
+      { type: "if", text: "subtotal >= 150", note: "Frete grátis a partir de R$ 150",
+        trueText: 'Mostrar "Frete Grátis 🚚"', falseText: "subtotal = subtotal + 20",
+        cond: v => v.subtotal >= 150,
+        effect: (v, ok) => { if (!ok) v.subtotal = +(v.subtotal + 20).toFixed(2); },
+        say: (v, ok) => ok ? `O total é ≥ R$ 150? Sim → mostrou "Frete Grátis 🚚".` : `O total é ≥ R$ 150? Não → somou R$ 20 de frete (agora ${brl(v.subtotal)}).` },
+      { type: "output", text: "Mostrar resumo e total final", note: "Mostra a economia e o valor final",
+        run: v => `Mostrou o resumo: total a pagar ${brl(v.subtotal)} (economizou ${brl(v.desconto)}).` }
+    ]
+  },
 
-    // Estado do Laboratório UX (Aba 2)
-    let liveSecret = 42;
-    let liveAttempts = 0;
+  triagem: {
+    icon: "🤖", name: "Triagem com IA", level: "Médio", theme: "glass_modern",
+    title: "Central de Triagem de Chamados com IA",
+    desc: "Lê a mensagem do cliente e separa os casos urgentes da fila normal.",
+    watch: [["relato","Mensagem"],["urgencia","Urgência"]],
+    nodes: [
+      { type: "input", text: "Ler relatoCliente", note: "O cliente descreve o problema",
+        ask: [{ key: "relato", label: "Mensagem do cliente", kind: "text", def: "O sistema caiu e não consigo vender!", auto: ["O sistema caiu e não consigo vender!"] }],
+        run: v => `Leu a mensagem: "${v.relato}".` },
+      { type: "assign", text: "urgencia = classificarComIA(relato)", note: "A IA avalia o tom e o risco",
+        run: v => { v.urgencia = /caiu|urgente|parad|não consigo|nao consigo|erro|fora do ar/i.test(v.relato) ? "ALTA" : "NORMAL";
+                    return `A IA classificou a urgência como ${v.urgencia}.`; } },
+      { type: "if", text: 'urgencia == "ALTA"', note: "Separa casos críticos",
+        trueText: 'Mostrar "🚨 Prioridade crítica"', falseText: 'Mostrar "Fila normal"',
+        cond: v => v.urgencia === "ALTA",
+        say: (v, ok) => `A urgência é ALTA? ${ok ? "Sim → 🚨 prioridade crítica." : "Não → fila normal."}` },
+      { type: "output", text: "Mostrar etiqueta e resposta sugerida", note: "Rascunho pronto para revisar",
+        run: v => `Mostrou a etiqueta ${v.urgencia} e um rascunho de resposta.` }
+    ]
+  },
 
-    // =========================================================================
-    // 3. INICIALIZAÇÃO DE EXEMPLOS E TEMAS
-    // =========================================================================
-    function renderExamplesBar() {
-      const bar = document.getElementById("examplesBar");
-      bar.innerHTML = Object.entries(PRESETS).map(([key, item]) => {
-        const active = (key === activePresetKey) ? "active" : "";
-        return `<button type="button" onclick="loadPreset('${key}')" class="example-chip ${active}">
-          <span>${item.icon}</span>
-          <span>${esc(item.shortName)}</span>
-        </button>`;
-      }).join("");
-    }
+  quiz: {
+    icon: "🧠", name: "Quiz de Estudos", level: "Médio", theme: "duolingo_pop",
+    title: "Quiz Interativo com Placar",
+    desc: "Três perguntas, pontos por acerto e explicação quando erra.",
+    watch: [["pontos","Pontos"],["pergunta","Pergunta atual",x => x === undefined ? undefined : `${Math.min(x + 1, 3)} de 3`],["resposta","Última resposta"]],
+    nodes: [
+      { type: "assign", text: "pontos = 0", note: "Placar começa zerado",
+        run: v => { v.pontos = 0; v.pergunta = 0; return "Zerou o placar e começou na pergunta 1."; } },
+      { type: "while", text: "restamPerguntas", note: "Percorre todas as perguntas",
+        cond: v => v.pergunta < QUIZ.length,
+        say: (v, ok) => ok ? `Ainda há perguntas? Sim (pergunta ${v.pergunta + 1} de 3).` : "Ainda há perguntas? Não → sai da repetição." },
+      { type: "input", text: "Ler alternativaEscolhida", inLoop: true, note: "O jogador escolhe uma opção",
+        ask: [{ key: "resposta", label: v => QUIZ[v.pergunta].q, kind: "choice", options: v => QUIZ[v.pergunta].opts, def: "A", auto: ["A", "C", "A"] }],
+        run: v => `Leu a resposta: ${v.resposta}.` },
+      { type: "if", text: "alternativa == correta", inLoop: true, note: "Pontua ou explica",
+        trueText: "pontos = pontos + 10", falseText: "Mostrar explicação",
+        cond: v => v.resposta === QUIZ[v.pergunta].ok,
+        effect: (v, ok) => { v._why = QUIZ[v.pergunta].why; if (ok) v.pontos += 10; v.pergunta++; },
+        say: (v, ok) => ok ? `Acertou? Sim → +10 pontos (total ${v.pontos}).` : `Acertou? Não → explicou: ${v._why}` },
+      { type: "output", text: "Mostrar medalha e pontos", note: "Resumo no final",
+        run: v => `Mostrou o resultado: ${v.pontos} de 30 pontos ${v.pontos === 30 ? "🥇" : v.pontos >= 20 ? "🥈" : "🥉"}.` }
+    ]
+  },
 
-    function renderThemesGrid() {
-      const grid = document.getElementById("themesGrid");
-      grid.innerHTML = Object.entries(THEMES).map(([key, t]) => {
-        const active = (key === activeThemeKey) ? "active" : "";
-        const dots = t.colors.map(c => `<span class="w-2.5 h-2.5 rounded-full border border-black/15 inline-block" style="background:${c}"></span>`).join("");
-        return `<button type="button" onclick="selectTheme('${key}')" class="theme-chip ${active}" title="${esc(t.desc)}">
-          <span class="flex -space-x-1 shrink-0">${dots}</span>
-          <span class="truncate">${esc(t.name)}</span>
-        </button>`;
-      }).join("");
-      document.getElementById("activeThemeLabel").textContent = THEMES[activeThemeKey].name;
-    }
+  emprestimo: {
+    icon: "💰", name: "Empréstimo", level: "Fácil", theme: "editorial_warm",
+    title: "Simulador de Crédito (Regra dos 30%)",
+    desc: "Aprova a parcela só se ela couber em até 30% da renda.",
+    watch: [["renda","Renda mensal",brl],["parcela","Parcela",brl],["limite","Limite (30%)",brl]],
+    nodes: [
+      { type: "input", text: "Ler rendaMensal, valorParcela", note: "Renda e parcela desejada",
+        ask: [{ key: "renda", label: "Renda mensal (R$)", kind: "number", def: 3000, auto: [3000] },
+              { key: "parcela", label: "Parcela desejada (R$)", kind: "number", def: 800, auto: [800] }],
+        run: v => `Leu: renda ${brl(v.renda)}, parcela ${brl(v.parcela)}.` },
+      { type: "assign", text: "limite = rendaMensal × 0,30", note: "Teto saudável de 30%",
+        run: v => { v.limite = +(v.renda * 0.3).toFixed(2); return `Calculou o limite: 30% de ${brl(v.renda)} = ${brl(v.limite)}.`; } },
+      { type: "if", text: "valorParcela <= limite", note: "Cabe no bolso?",
+        trueText: 'Mostrar "✅ Crédito aprovado"', falseText: 'Mostrar "Sugerir mais parcelas"',
+        cond: v => v.parcela <= v.limite,
+        say: (v, ok) => `${brl(v.parcela)} cabe em ${brl(v.limite)}? ${ok ? "Sim → aprovado." : "Não → sugeriu mais parcelas."}` },
+      { type: "output", text: "Mostrar quanto da renda fica comprometido", note: "Barra visual da renda",
+        run: v => `Mostrou: a parcela usa ${Math.round(v.parcela / v.renda * 100)}% da renda.` }
+    ]
+  },
 
-    function selectTheme(key) {
-      activeThemeKey = key;
-      renderThemesGrid();
-      updateMarkdownPreview();
-    }
+  login: {
+    icon: "🔐", name: "Login Seguro", level: "Médio", theme: "neobrutal",
+    title: "Login com Limite de 3 Tentativas",
+    desc: "Pede a senha e bloqueia depois de 3 erros. (A senha certa é flow2ai.)",
+    watch: [["erros","Erros"],["senha","Senha digitada",x => x === undefined ? undefined : "•".repeat(String(x).length)],["autenticado","Entrou?",x => x === undefined ? undefined : (x ? "Sim" : "Não")]],
+    nodes: [
+      { type: "assign", text: "erros = 0", note: "Zera o contador de erros",
+        run: v => { v.erros = 0; v.autenticado = false; return "Zerou o contador de erros."; } },
+      { type: "while", text: "erros < 3 E não entrou", note: "Deixa tentar até 3 vezes",
+        cond: v => v.erros < 3 && !v.autenticado,
+        say: (v, ok) => ok ? `Erros (${v.erros}) < 3 e ainda não entrou? Sim → pede a senha.` : (v.autenticado ? "Já entrou → sai da repetição." : "Chegou a 3 erros → sai da repetição.") },
+      { type: "input", text: "Ler senhaDigitada", inLoop: true, note: "Campo de senha",
+        ask: [{ key: "senha", label: "Digite a senha (a certa é flow2ai)", kind: "text", def: "1234", auto: ["1234", "flow2ai"] }],
+        run: () => "Leu a senha digitada." },
+      { type: "if", text: "senhaDigitada == senhaCorreta", inLoop: true, note: "Confere a senha",
+        trueText: "Liberar o painel", falseText: "erros = erros + 1",
+        cond: v => v.senha === "flow2ai",
+        effect: (v, ok) => { if (ok) v.autenticado = true; else v.erros++; },
+        say: (v, ok) => ok ? "A senha confere? Sim → liberou o painel." : `A senha confere? Não → erros agora é ${v.erros}.` },
+      { type: "output", text: "Mostrar boas-vindas ou conta bloqueada", note: "Resultado do acesso",
+        run: v => v.autenticado ? 'Mostrou: "Bem-vindo! 👋"' : 'Mostrou: "Conta bloqueada 🔒"' }
+    ]
+  },
 
-    function loadPreset(key) {
-      activePresetKey = key;
-      const p = PRESETS[key] || PRESETS.quente_frio;
-      nodes = JSON.parse(JSON.stringify(p.nodes));
-      activeThemeKey = p.theme || "indigo_night";
-      document.getElementById("projectTitleInput").value = p.title;
-      closeBlockEditor();
-      resetSim();
-      renderExamplesBar();
-      renderThemesGrid();
-      renderAll();
-      setTimeout(fitCanvasToView, 20);
-    }
+  pomodoro: {
+    icon: "🍅", name: "Pomodoro", level: "Médio", theme: "flowgorithm",
+    title: "Temporizador Pomodoro",
+    desc: "Conta o tempo de foco e escolhe pausa curta ou longa.",
+    watch: [["tarefa","Tarefa"],["minutos","Minutos restantes"],["ciclos","Ciclos feitos"]],
+    nodes: [
+      { type: "input", text: "Ler tarefa e ciclosCompletos", note: "O que vai estudar e quantos ciclos já fez",
+        ask: [{ key: "tarefa", label: "O que vai estudar?", kind: "text", def: "Lógica", auto: ["Lógica"] },
+              { key: "ciclos", label: "Ciclos já feitos hoje", kind: "number", def: 4, auto: [4] }],
+        run: v => { v.minutos = 3; return `Leu a tarefa "${v.tarefa}". (Simulação rápida: 3 minutos de foco.)`; } },
+      { type: "while", text: "minutosRestantes > 0", note: "Relógio regressivo",
+        cond: v => v.minutos > 0,
+        say: (v, ok) => ok ? `Faltam ${v.minutos} min. É maior que 0? Sim → continua.` : "Chegou a 0 → acabou o foco." },
+      { type: "assign", text: "minutosRestantes = minutosRestantes - 1", inLoop: true, note: "Atualiza o relógio",
+        run: v => { v.minutos--; return `Passou 1 minuto. Restam ${v.minutos}.`; } },
+      { type: "if", text: "ciclosCompletos == 4", note: "Pausa maior a cada 4 ciclos",
+        trueText: 'Mostrar "☕ Pausa longa (15 min)"', falseText: 'Mostrar "🧘 Pausa curta (5 min)"',
+        cond: v => Number(v.ciclos) === 4,
+        say: (v, ok) => `Já são 4 ciclos? ${ok ? "Sim → pausa longa de 15 min." : "Não → pausa curta de 5 min."}` },
+      { type: "output", text: "Mostrar alerta sonoro e visual", note: "Avisa o fim do ciclo",
+        run: () => "Tocou o alarme e mostrou o aviso. 🔔" }
+    ]
+  },
 
-    function switchView(view) {
-      ["studio", "uxlab", "guide"].forEach(v => {
-        document.getElementById("view-" + v).classList.toggle("hidden", v !== view);
-        const btn = document.getElementById("nav-" + v);
-        btn.className = (v === view)
-          ? "px-3 py-1.5 rounded-md text-xs font-bold bg-white text-slate-900 shadow-xs cursor-pointer"
-          : "px-3 py-1.5 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
-      });
-    }
+  agua: {
+    icon: "💧", name: "Meta de Água", level: "Fácil", theme: "retro_arcade",
+    title: "Rastreador de Hidratação",
+    desc: "Calcula sua meta de água pelo peso e acompanha cada copo.",
+    watch: [["peso","Peso (kg)"],["meta","Meta (ml)"],["consumido","Bebido (ml)"]],
+    nodes: [
+      { type: "input", text: "Ler pesoKg", note: "Personaliza a meta",
+        ask: [{ key: "peso", label: "Seu peso (kg)", kind: "number", def: 60, auto: [60] }],
+        run: v => `Leu o peso: ${v.peso} kg.` },
+      { type: "assign", text: "meta = pesoKg × 35 ml", note: "35 ml por quilo",
+        run: v => { v.meta = v.peso * 35; v.consumido = 0; return `Calculou a meta: ${v.peso} × 35 = ${v.meta} ml.`; } },
+      { type: "while", text: "consumido < meta", note: "Acompanha o dia",
+        cond: v => v.consumido < v.meta,
+        say: (v, ok) => ok ? `Bebeu ${v.consumido} de ${v.meta} ml. Falta? Sim → registra mais.` : "Bateu a meta → sai da repetição." },
+      { type: "input", text: "Ler copo e somar ao consumido", inLoop: true, note: "Cada copo bebido",
+        ask: [{ key: "copo", label: "Quanto bebeu agora? (ml)", kind: "number", def: 700, auto: [700, 700, 700] }],
+        run: v => { v.consumido += Number(v.copo); return `Somou ${v.copo} ml. Total: ${v.consumido} ml.`; } },
+      { type: "output", text: 'Mostrar "Meta batida! 💧"', note: "Comemora 100%",
+        run: v => `Mostrou: "Meta batida! 💧" (${v.consumido} ml).` }
+    ]
+  },
 
-    // =========================================================================
-    // 4. FERRAMENTAS DE ACESSIBILIDADE DO CANVAS (SELECIONAR, MÃOZINHA, LUPA, TECLADO)
-    // =========================================================================
-    function setCanvasTool(tool) {
-      canvasTool = tool;
-      document.getElementById("toolSelectBtn").classList.toggle("active", tool === "select");
-      document.getElementById("toolHandBtn").classList.toggle("active", tool === "hand");
-      updateCanvasCursor();
-    }
+  vazio: {
+    icon: "✏️", name: "Começar do zero", level: "Livre", theme: "flowgorithm",
+    title: "Meu aplicativo",
+    desc: "Desenhe a sua própria lógica, bloco por bloco.",
+    watch: [], nodes: []
+  }
+};
 
-    function updateCanvasCursor() {
-      const vp = document.getElementById("canvasViewport");
-      vp.classList.remove("cursor-select", "cursor-hand", "cursor-grabbing");
-      if (isPanning) {
-        vp.classList.add("cursor-grabbing");
-      } else if (canvasTool === "hand" || spacePressed) {
-        vp.classList.add("cursor-hand");
-      } else {
-        vp.classList.add("cursor-select");
-      }
-    }
+// ============================================================================
+// TEMAS (com tokens reais para a prévia)
+// ============================================================================
+const THEMES = {
+  indigo_night:   { name: "Noite Índigo",  bg: "#181b28", card: "#222639", text: "#e2e8f0", muted: "#94a3b8", accent: "#6366f1", onAccent: "#fff", border: "1px solid #334155", radius: 14, shadow: "none", font: "inherit",
+                    desc: "Tema escuro elegante (#181B28), cartões #222639, destaque índigo (#6366F1) e texto claro de alto contraste." },
+  flowgorithm:    { name: "Flowgorithm",   bg: "#fafafa", card: "#f7f7d4", text: "#1e293b", muted: "#64748b", accent: "#5a8c5a", onAccent: "#fff", border: "1.5px solid #8c8c5a", radius: 6, shadow: "none", font: "inherit",
+                    desc: "Cores pastel didáticas do Flowgorithm: amarelo #F7F7D4, azul #D4EAF7, verde #D8F8D8 e rosa #F5D8D8 com bordas nítidas." },
+  linear_minimal: { name: "Minimalista",   bg: "#f8fafc", card: "#ffffff", text: "#0f172a", muted: "#64748b", accent: "#0f172a", onAccent: "#fff", border: "1px solid #e2e8f0", radius: 10, shadow: "0 1px 3px rgba(0,0,0,.06)", font: "inherit",
+                    desc: "Ultra-limpo estilo Linear/Apple: fundo #F8FAFC, cartão branco, bordas finas #E2E8F0 e botão grafite." },
+  duolingo_pop:   { name: "Gamificado",    bg: "#ffffff", card: "#ffffff", text: "#3c3c3c", muted: "#777", accent: "#58cc02", onAccent: "#fff", border: "2px solid #e5e5e5", radius: 16, shadow: "none", btnShadow: "0 4px 0 #46a302", font: "inherit",
+                    desc: "Alegre estilo Duolingo: verde #58CC02, botões arredondados com borda inferior em relevo, barra de progresso e conquistas." },
+  neobrutal:      { name: "Neobrutal",     bg: "#fde047", card: "#ffffff", text: "#000000", muted: "#333", accent: "#f472b6", onAccent: "#000", border: "2px solid #000", radius: 6, shadow: "4px 4px 0 #000", btnShadow: "3px 3px 0 #000", font: "inherit",
+                    desc: "Neobrutalismo: bordas pretas de 2px, sombras duras (4px 4px 0 #000), amarelo #FDE047 e rosa #F472B6." },
+  glass_modern:   { name: "Vidro Suave",   bg: "linear-gradient(135deg,#e0e7ff,#f0f9ff)", card: "rgba(255,255,255,.65)", text: "#1e1b4b", muted: "#4c4f7a", accent: "#818cf8", onAccent: "#fff", border: "1px solid rgba(255,255,255,.8)", radius: 20, shadow: "0 8px 24px rgba(99,102,241,.15)", font: "inherit",
+                    desc: "Vidro fosco: fundo em degradê suave, painéis translúcidos com desfoque, cantos de 20px e destaque lilás #818CF8." },
+  retro_arcade:   { name: "Retrô Arcade",  bg: "#090d16", card: "#0f172a", text: "#22c55e", muted: "#16a34a", accent: "#f59e0b", onAccent: "#000", border: "1px solid #22c55e", radius: 4, shadow: "none", font: "ui-monospace, monospace",
+                    desc: "Terminal retrô: fundo #090D16, letras monoespaçadas verde-fósforo #22C55E e destaque âmbar #F59E0B." },
+  editorial_warm: { name: "Papel Quente",  bg: "#faf7f2", card: "#fffdf9", text: "#292524", muted: "#78716c", accent: "#d97706", onAccent: "#fff", border: "1px solid #e7e1d6", radius: 8, shadow: "none", font: "Georgia, serif",
+                    desc: "Editorial aconchegante: papel creme #FAF7F2, texto grafite #292524, títulos serifados e destaque âmbar #D97706." }
+};
 
-    function applyPanZoom() {
-      const stage = document.getElementById("panZoomStage");
-      stage.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-      document.getElementById("zoomPercentBtn").textContent = Math.round(zoom * 100) + "%";
-    }
+// ============================================================================
+// ESTADO
+// ============================================================================
+let presetKey = "quente_frio";
+let nodes = [];
+let themeKey = "indigo_night";
+let fileMode = "COMBO";
+let step = 1;
+let sel = -1;
+let tool = "select", spaceDown = false, panning = false, dragged = false;
+let px = 0, py = 0, pz = 1, psx = 0, psy = 0;
+let svgW = 600, svgH = 500;
 
-    function zoomCanvas(delta, centerClientX, centerClientY) {
-      const vp = document.getElementById("canvasViewport");
-      const rect = vp.getBoundingClientRect();
-      const cx = (centerClientX !== undefined) ? (centerClientX - rect.left) : (rect.width / 2);
-      const cy = (centerClientY !== undefined) ? (centerClientY - rect.top) : (rect.height / 2);
+const sim = { pc: null, v: {}, log: [], active: -1, branch: null, waiting: false, timer: null, iters: {}, autoIdx: {}, done: false };
 
-      const oldZoom = zoom;
-      const newZoom = Math.min(1.6, Math.max(0.5, +(zoom + delta).toFixed(2)));
-      if (newZoom === oldZoom) return;
+function cloneNodes(list) { return list.map(n => Object.assign({}, n, { edited: false })); }
 
-      // Mantém o ponto sob o cursor ancorado durante o zoom
-      panX = cx - ((cx - panX) / oldZoom) * newZoom;
-      panY = cy - ((cy - panY) / oldZoom) * newZoom;
-      zoom = newZoom;
-      applyPanZoom();
-    }
+// ============================================================================
+// ETAPAS
+// ============================================================================
+function goStep(n) {
+  step = n;
+  [1, 2, 3].forEach(i => {
+    document.getElementById("view-" + i).classList.toggle("hidden", i !== n);
+    const t = document.getElementById("tab-" + i);
+    t.classList.toggle("active", i === n);
+    t.classList.toggle("done", i < n);
+    t.setAttribute("aria-current", i === n ? "step" : "false");
+  });
+  if (n === 2) { closeEditor(); render(); setTimeout(fitView, 30); }
+  if (n === 3) { simStop(); renderStep3(); }
+  tourOnStep();
+}
 
-    function fitCanvasToView() {
-      const vp = document.getElementById("canvasViewport");
-      const svg = document.getElementById("flowSvg");
-      const vw = vp.clientWidth || 640;
-      const vh = vp.clientHeight || 520;
-      const sw = parseFloat(svg.getAttribute("width")) || 500;
-      const sh = parseFloat(svg.getAttribute("height")) || 520;
+function renderGallery() {
+  const g = document.getElementById("galleryGrid");
+  const lvl = { "Fácil": "bg-emerald-100 text-emerald-800", "Médio": "bg-amber-100 text-amber-800", "Livre": "bg-slate-100 text-slate-700" };
+  g.innerHTML = Object.entries(PRESETS).map(([k, p]) => `
+    <button type="button" class="ex-card" onclick="loadPreset('${k}', true)">
+      <div class="flex items-center justify-between">
+        <span class="text-3xl" aria-hidden="true">${p.icon}</span>
+        <span class="text-xs font-bold px-2 py-1 rounded-full ${lvl[p.level]}">${p.level}</span>
+      </div>
+      <div>
+        <p class="font-bold text-slate-900 text-base">${esc(p.name)}</p>
+        <p class="text-sm text-slate-600 mt-0.5">${esc(p.desc)}</p>
+      </div>
+      <p class="text-xs text-slate-500 mt-auto">${p.nodes.length ? p.nodes.length + " blocos" : "em branco"} · Abrir →</p>
+    </button>`).join("");
+}
 
-      const usableW = Math.max(260, vw - 180); // Desconta a paleta esquerda
-      const usableH = Math.max(260, vh - 110); // Desconta HUD superior/inferior
-      const fitScale = Math.min(1.05, Math.max(0.58, Math.min(usableW / sw, usableH / sh)));
+function loadPreset(k, go) {
+  window._picked = true;
+  presetKey = k;
+  const p = PRESETS[k];
+  nodes = cloneNodes(p.nodes);
+  themeKey = p.theme;
+  document.getElementById("projName").value = p.title;
+  document.getElementById("flowIcon").textContent = p.icon;
+  document.getElementById("flowTitle").textContent = p.name;
+  simReset();
+  if (go) goStep(2);
+}
 
-      zoom = +fitScale.toFixed(2);
-      panX = Math.round((vw - sw * zoom) / 2 + 55);
-      panY = 4;
-      applyPanZoom();
-    }
+// ============================================================================
+// DESENHO DO FLUXOGRAMA
+// ============================================================================
+function wrap(text, maxChars) {
+  const words = String(text || "").split(/\s+/);
+  const lines = [""];
+  for (const w of words) {
+    const cur = lines[lines.length - 1];
+    if ((cur + " " + w).trim().length <= maxChars) lines[lines.length - 1] = (cur + " " + w).trim();
+    else lines.push(w);
+  }
+  if (lines.length > 2) {
+    const rest = lines.slice(1).join(" ");
+    lines.length = 1;
+    lines.push(rest.length > maxChars ? rest.slice(0, maxChars - 1) + "…" : rest);
+  }
+  return lines;
+}
+function textEl(lines, cx, cy, size, weight) {
+  const lh = size + 3;
+  const top = cy - ((lines.length - 1) * lh) / 2 + size * 0.35;
+  return `<text text-anchor="middle" font-size="${size}" font-weight="${weight || 500}" fill="#1e293b">` +
+    lines.map((l, i) => `<tspan x="${cx}" y="${top + i * lh}">${esc(l)}</tspan>`).join("") + `</text>`;
+}
+function boxSize(lines, minW, maxW) {
+  const longest = Math.max(...lines.map(l => l.length));
+  return { w: Math.max(minW, Math.min(maxW, longest * 7 + 34)), h: lines.length > 1 ? 52 : 38 };
+}
+function branchType(t) { return /^\s*mostrar/i.test(t || "") ? "output" : "assign"; }
+function pill(x, y, label, ok) {
+  const w = label.length * 6.6 + 16;
+  const bg = ok ? "#dcfce7" : "#ffe4e6", fg = ok ? "#166534" : "#9f1239", bd = ok ? "#86efac" : "#fda4af";
+  return `<g transform="translate(${x - w / 2},${y - 10})"><rect width="${w}" height="20" rx="10" fill="${bg}" stroke="${bd}"/><text x="${w / 2}" y="14" text-anchor="middle" font-size="11.5" font-weight="700" fill="${fg}">${label}</text></g>`;
+}
+function arrow(x1, y1, x2, y2) { return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>`; }
+function path(pts, extra) { return `<polyline points="${pts}" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)" ${extra || ""}/>`; }
 
-    function onCanvasMouseDown(e) {
-      const vp = document.getElementById("canvasViewport");
-      vp.focus({ preventScroll: true });
-      didDrag = false;
+function shapeSvg(type, cx, top, lines, sw, w, h) {
+  const s = SHAPES[type];
+  if (type === "assign") return `<rect x="${cx - w / 2}" y="${top}" width="${w}" height="${h}" rx="3" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>` + textEl(lines, cx, top + h / 2, 12.5);
+  if (type === "input" || type === "output") {
+    const k = 12, x = cx - w / 2;
+    return `<polygon points="${x + k},${top} ${x + w},${top} ${x + w - k},${top + h} ${x},${top + h}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>` + textEl(lines, cx, top + h / 2, 12.5);
+  }
+  return "";
+}
 
-      // Mãozinha ativa, tecla Espaço, botão do meio, ou clique direto no fundo vazio do canvas permite arrastar
-      const clickedBackground = (e.target === vp || e.target.id === "panZoomStage" || e.target.id === "flowSvg");
-      if (canvasTool === "hand" || spacePressed || e.button === 1 || clickedBackground) {
-        isPanning = true;
-        panStartX = e.clientX - panX;
-        panStartY = e.clientY - panY;
-        updateCanvasCursor();
-      }
-    }
+function whileOf(i) {
+  if (!nodes[i] || !nodes[i].inLoop) return -1;
+  for (let j = i - 1; j >= 0; j--) {
+    if (nodes[j].type === "while") return j;
+    if (!nodes[j].inLoop) return -1;
+  }
+  return -1;
+}
+function bodyEnd(w) { let e = w; for (let j = w + 1; j < nodes.length && nodes[j].inLoop && nodes[j].type !== "while"; j++) e = j; return e; }
 
-    function onCanvasMouseMove(e) {
-      if (!isPanning) return;
-      const dx = e.clientX - panStartX - panX;
-      const dy = e.clientY - panStartY - panY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
-      panX = e.clientX - panStartX;
-      panY = e.clientY - panStartY;
-      applyPanZoom();
-    }
+function render() {
+  renderFlow();
+  renderVars();
+  renderLog();
+  document.getElementById("emptyState").classList.toggle("hidden", nodes.length > 0);
+}
 
-    function onCanvasMouseUp(e) {
-      if (isPanning) {
-        const clickedEmpty = (e.target.id === "canvasViewport" || e.target.id === "panZoomStage" || e.target.id === "flowSvg");
-        if (!didDrag && clickedEmpty && canvasTool === "select") {
-          closeBlockEditor();
+function renderFlow() {
+  const svg = document.getElementById("flowSvg");
+  let minX = 1e9, maxX = -1e9;
+  const ext = (a, b) => { minX = Math.min(minX, a); maxX = Math.max(maxX, b); };
+  const out = [];
+  const hasLoopBody = nodes.some((n, i) => n.type === "while" && bodyEnd(i) > i);
+  const mainX = 0, loopX = hasLoopBody ? 330 : 0;
+  let y = 20;
+
+  const terminal = (label, cy) => { ext(mainX - 60, mainX + 60); return `<rect x="${mainX - 60}" y="${cy}" width="120" height="34" rx="17" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/><text x="${mainX}" y="${cy + 22}" text-anchor="middle" font-size="13.5" font-weight="700" fill="#2e1065">${label}</text>`; };
+  out.push(terminal("Início", y)); y += 34;
+
+  const nodeAttrs = (i, cls) => {
+    const n = nodes[i], s = SHAPES[n.type];
+    const st = (i === sim.active ? " is-active" : "") + (i === sel ? " is-selected" : "");
+    return `class="svg-node${st}${cls || ""}" data-idx="${i}" tabindex="0" role="button" aria-label="${esc(s.name)}: ${esc(n.text)}. Enter para editar."`;
+  };
+
+  let i = 0;
+  while (i < nodes.length) {
+    const n = nodes[i];
+    const sw = (i === sel || i === sim.active) ? 2.6 : 1.6;
+
+    if (n.type === "while") {
+      out.push(arrow(mainX, y, mainX, y + 20)); y += 22;
+      const lines = wrap(n.text, 24), bs = boxSize(lines, 170, 230), w = bs.w, h = Math.max(42, bs.h), tip = 18;
+      const x = mainX - w / 2, s = SHAPES.while;
+      ext(x, x + w);
+      out.push(`<g ${nodeAttrs(i)}><polygon points="${x + tip},${y} ${x + w - tip},${y} ${x + w},${y + h / 2} ${x + w - tip},${y + h} ${x + tip},${y + h} ${x},${y + h / 2}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>${textEl(lines, mainX, y + h / 2, 12.5, 600)}</g>`);
+      const hexTop = y, hexBottom = y + h;
+      const end = bodyEnd(i);
+      if (end > i) {
+        // Ramo SIM: vai para a coluna da direita
+        out.push(path(`${x + w},${hexTop + h / 2} ${loopX},${hexTop + h / 2} ${loopX},${hexTop + h + 18}`));
+        out.push(pill((x + w + loopX) / 2, hexTop + h / 2 - 14, "✓ Repete", true));
+        let ly = hexTop + h + 20;
+        for (let j = i + 1; j <= end; j++) {
+          const r = drawNode(j, loopX, ly, ext, nodeAttrs);
+          out.push(r.svg); ly = r.bottom;
+          if (j < end) { out.push(arrow(loopX, ly, loopX, ly + 18)); ly += 20; }
         }
-        isPanning = false;
-        updateCanvasCursor();
+        const back = ly + 20;
+        out.push(path(`${loopX},${ly} ${loopX},${back} ${mainX + 22},${back} ${mainX + 22},${hexBottom + 3}`));
+        y = back + 18;
+        out.push(arrow(mainX, hexBottom, mainX, y));
+        out.push(pill(mainX - 40, hexBottom + 18, "✗ Sai", false));
+        i = end + 1;
+      } else {
+        y = hexBottom;
+        i++;
       }
+      continue;
     }
 
-    function onCanvasWheel(e) {
-      e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.08 : -0.08;
-      zoomCanvas(delta, e.clientX, e.clientY);
-    }
+    out.push(arrow(mainX, y, mainX, y + 20)); y += 22;
+    const r = drawNode(i, mainX, y, ext, nodeAttrs);
+    out.push(r.svg); y = r.bottom;
+    i++;
+  }
 
-    function onCanvasKeyDown(e) {
-      // Ignora atalhos quando o usuário está digitando num input
-      const tag = (document.activeElement && document.activeElement.tagName) || "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-        if (e.key === "Escape") closeBlockEditor();
-        return;
-      }
+  out.push(arrow(mainX, y, mainX, y + 20)); y += 22;
+  out.push(terminal("Fim", y)); y += 34;
 
-      if (e.code === "Space") {
-        e.preventDefault();
-        spacePressed = true;
-        updateCanvasCursor();
-      } else if (e.key === "v" || e.key === "V") {
-        setCanvasTool("select");
-      } else if (e.key === "h" || e.key === "H") {
-        setCanvasTool("hand");
-      } else if (e.key === "f" || e.key === "F") {
-        fitCanvasToView();
-      } else if (e.key === "+" || e.key === "=") {
-        zoomCanvas(0.1);
-      } else if (e.key === "-") {
-        zoomCanvas(-0.1);
-      } else if (e.key === "Escape") {
-        closeBlockEditor();
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        selectedIdx = Math.min(nodes.length - 1, Math.max(0, selectedIdx + 1));
-        renderFlowchart();
-        if (editorOpen) renderEditorPanel();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        selectedIdx = Math.max(0, (selectedIdx === -1 ? 0 : selectedIdx - 1));
-        renderFlowchart();
-        if (editorOpen) renderEditorPanel();
-      } else if (e.key === "Enter" && selectedIdx >= 0) {
-        e.preventDefault();
-        openBlockEditor(selectedIdx);
-      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedIdx >= 0 && editorOpen) {
-        e.preventDefault();
-        removeSelectedNode();
-      }
-    }
+  const pad = 30;
+  if (minX > maxX) { minX = -100; maxX = 100; }
+  svgW = Math.round(maxX - minX + pad * 2);
+  svgH = Math.round(y + pad);
+  svg.setAttribute("width", svgW);
+  svg.setAttribute("height", svgH);
+  svg.setAttribute("viewBox", `${minX - pad} 0 ${svgW} ${svgH}`);
+  svg.innerHTML = `<defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#334155"/></marker></defs>` + out.join("");
+  document.getElementById("canvas").classList.toggle("dim-others", sel >= 0);
+}
 
-    window.addEventListener("keyup", e => {
-      if (e.code === "Space") {
-        spacePressed = false;
-        updateCanvasCursor();
-      }
-    });
+function drawNode(i, cx, top, ext, nodeAttrs) {
+  const n = nodes[i];
+  const sw = (i === sel || i === sim.active) ? 2.6 : 1.6;
 
-    // =========================================================================
-    // 5. RENDERIZADOR SVG DO FLUXOGRAMA (ESTILO FLOWGORITHM 2D LIMPO)
-    // =========================================================================
-    function renderAll() {
-      renderFlowchart();
-      if (editorOpen && selectedIdx >= 0) renderEditorPanel();
-      updateMarkdownPreview();
-    }
+  if (n.type === "if") {
+    const lines = wrap(n.text, 22), longest = Math.max(...lines.map(l => l.length));
+    const dw = Math.max(170, Math.min(250, longest * 7.4 + 70)), dh = lines.length > 1 ? 70 : 60;
+    const mid = top + dh / 2, off = Math.max(140, dw / 2 + 40);
+    const lx = cx - off, rx = cx + off;
+    const tl = wrap(n.trueText || "Sim", 22), fl = wrap(n.falseText || "Não", 22);
+    const tb = boxSize(tl, 150, 190), fb = boxSize(fl, 150, 190);
+    const boxTop = top + dh + 14, bh = Math.max(tb.h, fb.h), merge = boxTop + bh + 22;
+    ext(lx - fb.w / 2, rx + tb.w / 2);
+    ext(cx - dw / 2, cx + dw / 2);
 
-    function renderFlowchart() {
-      const svg = document.getElementById("flowSvg");
-      const hasWhile = nodes.some(n => n.type === "while");
+    const isAct = i === sim.active && sim.branch;
+    const tCls = isAct ? (sim.branch === "T" ? "branch-on" : "branch-off") : "";
+    const fCls = isAct ? (sim.branch === "F" ? "branch-on" : "branch-off") : "";
+    const s = SHAPES.if;
 
-      const mainX = hasWhile ? 125 : 250;
-      const loopX = 320;
-      let y = 16;
-
-      let parts = [`
-        <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
-          </marker>
-        </defs>
-      `];
-
-      // Terminal Início
-      parts.push(`
-        <g transform="translate(${mainX - 55}, ${y})">
-          <rect x="0" y="0" width="110" height="30" rx="15" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/>
-          <text x="55" y="19" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2e1065">Início</text>
+    const svg = `
+      <g ${nodeAttrs(i)}>
+        <g class="${fCls}">
+          ${path(`${cx - dw / 2},${mid} ${lx},${mid} ${lx},${boxTop - 2}`)}
+          ${shapeSvg(branchType(n.falseText), lx, boxTop, fl, 1.4, fb.w, bh)}
+          ${path(`${lx},${boxTop + bh} ${lx},${merge} ${cx - 8},${merge}`)}
+          ${pill((cx - dw / 2 + lx) / 2, mid - 14, "✗ Não", false)}
         </g>
-      `);
-      y += 30;
-
-      let whileHeaderY = null;
-      let whileBottomReturnX = mainX + 16;
-      let inLoopRegion = false;
-      let loopCurrentY = 0;
-
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        const isSel = (i === selectedIdx);
-        const isAct = (i === simIdx);
-        const cls = `svg-node ${isAct ? "svg-node-active" : (isSel ? "svg-node-selected" : "")}`;
-        const sw = (isSel || isAct) ? "2.4" : "1.5";
-
-        if (n.type === "while") {
-          parts.push(drawArrow(mainX, y, mainX, y + 18));
-          y += 20;
-
-          const w = 176, h = 38, tip = 16;
-          const pts = `${tip},0 ${w - tip},0 ${w},${h/2} ${w - tip},${h} ${tip},${h} 0,${h/2}`;
-          whileHeaderY = y;
-          inLoopRegion = true;
-          loopCurrentY = y + h/2;
-
-          parts.push(`
-            <g class="${cls}" onclick="onNodeClick(event, ${i})" transform="translate(${mainX - w/2}, ${y})">
-              <title>Clique para editar este bloco</title>
-              <polygon points="${pts}" fill="#f5e1b8" stroke="#8c734b" stroke-width="${sw}"/>
-              <text x="${w/2}" y="23" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1e293b">${esc(shortText(n.text, 22))}</text>
-            </g>
-            <text x="${mainX + w/2 + 34}" y="${y + 13}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d">Verdadeiro</text>
-            <text x="${mainX - 24}" y="${y + h + 15}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b91c1c">Falso</text>
-          `);
-
-          const nextInLoop = (i + 1 < nodes.length && nodes[i + 1].inLoop);
-          if (nextInLoop) {
-            parts.push(`
-              <polyline points="${mainX + w/2},${y + h/2} ${loopX},${y + h/2} ${loopX},${y + h + 14}"
-                        fill="none" stroke="#334155" stroke-width="1.7" marker-end="url(#arr)"/>
-            `);
-            loopCurrentY = y + h + 16;
-          } else {
-            inLoopRegion = false;
-            y += h;
-          }
-          continue;
-        }
-
-        if (inLoopRegion && n.inLoop) {
-          const cx = loopX;
-          const res = renderSingleNodeShape(n, i, cx, loopCurrentY, cls, sw);
-          parts.push(res.svg);
-          loopCurrentY = res.nextY;
-
-          const nextAlsoLoop = (i + 1 < nodes.length && nodes[i + 1].inLoop && nodes[i + 1].type !== "while");
-          if (nextAlsoLoop) {
-            parts.push(drawArrow(cx, loopCurrentY, cx, loopCurrentY + 15));
-            loopCurrentY += 17;
-          } else {
-            const returnBottomY = loopCurrentY + 16;
-            const whileBottomY = whileHeaderY + 38;
-            parts.push(`
-              <polyline points="${cx},${loopCurrentY} ${cx},${returnBottomY} ${whileBottomReturnX},${returnBottomY} ${whileBottomReturnX},${whileBottomY + 2}"
-                        fill="none" stroke="#334155" stroke-width="1.7" marker-end="url(#arr)"/>
-            `);
-            y = returnBottomY + 14;
-            parts.push(drawArrow(mainX, whileBottomY, mainX, y));
-            inLoopRegion = false;
-          }
-        } else {
-          if (inLoopRegion) {
-            inLoopRegion = false;
-            y = Math.max(y + 38, loopCurrentY + 18);
-          }
-          parts.push(drawArrow(mainX, y, mainX, y + 18));
-          y += 20;
-          const res = renderSingleNodeShape(n, i, mainX, y, cls, sw);
-          parts.push(res.svg);
-          y = res.nextY;
-        }
-      }
-
-      if (inLoopRegion && whileHeaderY !== null) {
-        y = Math.max(whileHeaderY + 75, loopCurrentY + 22);
-      }
-
-      // Terminal Fim
-      parts.push(drawArrow(mainX, y, mainX, y + 18));
-      y += 20;
-      parts.push(`
-        <g transform="translate(${mainX - 55}, ${y})">
-          <rect x="0" y="0" width="110" height="30" rx="15" fill="#e8d5f5" stroke="#7a5c91" stroke-width="1.6"/>
-          <text x="55" y="19" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2e1065">Fim</text>
+        <g class="${tCls}">
+          ${path(`${cx + dw / 2},${mid} ${rx},${mid} ${rx},${boxTop - 2}`)}
+          ${shapeSvg(branchType(n.trueText), rx, boxTop, tl, 1.4, tb.w, bh)}
+          ${path(`${rx},${boxTop + bh} ${rx},${merge} ${cx + 8},${merge}`)}
+          ${pill((cx + dw / 2 + rx) / 2, mid - 14, "✓ Sim", true)}
         </g>
-      `);
-      y += 40;
+        <polygon points="${cx},${top} ${cx + dw / 2},${mid} ${cx},${top + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>
+        ${textEl(lines, cx, mid, 12.5, 600)}
+        <circle cx="${cx}" cy="${merge}" r="6" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
+      </g>`;
+    return { svg, bottom: merge + 6 };
+  }
 
-      const finalH = Math.max(440, y);
-      svg.setAttribute("width", "500");
-      svg.setAttribute("height", finalH);
-      svg.setAttribute("viewBox", `0 0 500 ${finalH}`);
-      svg.innerHTML = parts.join("\n");
+  const lines = wrap(n.text, 30), bs = boxSize(lines, 170, 260);
+  ext(cx - bs.w / 2, cx + bs.w / 2);
+  return { svg: `<g ${nodeAttrs(i)}>${shapeSvg(n.type, cx, top, lines, sw, bs.w, bs.h)}</g>`, bottom: top + bs.h };
+}
+
+// ============================================================================
+// CANVAS: SELECIONAR, MÃOZINHA, LUPA, TECLADO
+// ============================================================================
+function setTool(t) {
+  tool = t;
+  document.getElementById("tSel").classList.toggle("on", t === "select");
+  document.getElementById("tHand").classList.toggle("on", t === "hand");
+  cursor();
+}
+function cursor() {
+  const c = document.getElementById("canvas");
+  c.classList.remove("tool-select", "tool-hand", "grabbing");
+  c.classList.add(panning ? "grabbing" : (tool === "hand" || spaceDown) ? "tool-hand" : "tool-select");
+  if (panning) c.classList.add("tool-hand");
+}
+function applyView() {
+  document.getElementById("stage").style.transform = `translate(${px}px,${py}px) scale(${pz})`;
+  document.getElementById("zoomLbl").textContent = Math.round(pz * 100) + "%";
+}
+function zoomBy(d, cx, cy) {
+  const r = document.getElementById("canvas").getBoundingClientRect();
+  const ax = cx === undefined ? r.width / 2 : cx - r.left, ay = cy === undefined ? r.height / 2 : cy - r.top;
+  const nz = Math.min(1.8, Math.max(0.35, +(pz + d).toFixed(2)));
+  if (nz === pz) return;
+  px = ax - ((ax - px) / pz) * nz;
+  py = ay - ((ay - py) / pz) * nz;
+  pz = nz;
+  applyView();
+}
+function fitView() {
+  const c = document.getElementById("canvas");
+  const vw = c.clientWidth, vh = c.clientHeight;
+  const availW = vw - 90, availH = vh - 130;
+  pz = +Math.max(0.35, Math.min(1.1, availW / svgW, availH / svgH)).toFixed(2);
+  px = Math.round(70 + (availW - svgW * pz) / 2);
+  py = Math.round(56 + Math.max(0, (availH - svgH * pz) / 2));
+  applyView();
+}
+const isBg = t => t.id === "canvas" || t.id === "stage" || t.id === "flowSvg";
+function cvDown(e) {
+  dragged = false;
+  if (tool === "hand" || spaceDown || e.button === 1 || isBg(e.target)) {
+    panning = true; psx = e.clientX - px; psy = e.clientY - py; cursor();
+  }
+}
+function cvMove(e) {
+  if (!panning) return;
+  const nx = e.clientX - psx, ny = e.clientY - psy;
+  if (Math.abs(nx - px) + Math.abs(ny - py) > 3) dragged = true;
+  px = nx; py = ny; applyView();
+}
+function cvUp(e) {
+  if (!panning) return;
+  panning = false; cursor();
+  if (!dragged && e.type === "mouseup" && isBg(e.target) && tool === "select" && sel >= 0) closeEditor();
+}
+function cvWheel(e) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 0.08 : -0.08, e.clientX, e.clientY); }
+function cvKey(e) {
+  const tag = (e.target.tagName || "").toUpperCase();
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+  if (e.code === "Space" && !e.target.closest("[data-idx]")) { e.preventDefault(); spaceDown = true; cursor(); }
+  else if (e.key === "v" || e.key === "V") setTool("select");
+  else if (e.key === "h" || e.key === "H") setTool("hand");
+  else if (e.key === "f" || e.key === "F") fitView();
+  else if (e.key === "+" || e.key === "=") zoomBy(0.1);
+  else if (e.key === "-") zoomBy(-0.1);
+  else if (e.key === "Escape") closeEditor();
+}
+window.addEventListener("keyup", e => { if (e.code === "Space") { spaceDown = false; cursor(); } });
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if (!document.getElementById("guide").classList.contains("hidden")) closeGuide();
+    else if (sel >= 0) closeEditor();
+  }
+});
+
+function svgClick(e) {
+  const g = e.target.closest("[data-idx]");
+  if (!g || tool === "hand" || spaceDown || dragged) return;
+  e.stopPropagation();
+  openEditor(+g.dataset.idx);
+}
+function svgKey(e) {
+  const g = e.target.closest && e.target.closest("[data-idx]");
+  if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openEditor(+g.dataset.idx); }
+}
+
+// ============================================================================
+// EDITOR (painel lateral, não cobre o desenho)
+// ============================================================================
+function openEditor(i) {
+  sel = i;
+  const n = nodes[i], s = SHAPES[n.type];
+  document.getElementById("panelSim").classList.add("hidden");
+  const pe = document.getElementById("panelEdit");
+  pe.classList.remove("hidden"); pe.classList.add("flex");
+  document.getElementById("edTitle").textContent = s.name;
+  document.getElementById("edJargon").innerHTML = `No jargão: <em>${s.jargon}</em>`;
+  const sw = document.getElementById("edSwatch");
+  sw.style.background = s.fill; sw.style.border = `2px solid ${s.stroke}`;
+  document.getElementById("edText").value = n.text || "";
+  document.getElementById("edNote").value = n.note || "";
+  document.getElementById("edMetaphor").innerHTML = s.metaphor;
+  document.getElementById("edBranches").classList.toggle("hidden", n.type !== "if");
+  if (n.type === "if") {
+    document.getElementById("edTrue").value = n.trueText || "";
+    document.getElementById("edFalse").value = n.falseText || "";
+  }
+  const canLoop = n.type !== "while" && i > 0 && (nodes[i - 1].type === "while" || nodes[i - 1].inLoop);
+  document.getElementById("edLoopWrap").classList.toggle("hidden", !canLoop);
+  document.getElementById("edLoop").checked = !!n.inLoop;
+  renderFlow();
+  setTimeout(() => document.getElementById("edText").focus(), 40);
+}
+function closeEditor() {
+  sel = -1;
+  const pe = document.getElementById("panelEdit");
+  pe.classList.add("hidden"); pe.classList.remove("flex");
+  document.getElementById("panelSim").classList.remove("hidden");
+  renderFlow();
+}
+function edSave() {
+  const n = nodes[sel]; if (!n) return;
+  n.text = document.getElementById("edText").value;
+  n.note = document.getElementById("edNote").value;
+  if (n.type === "if") { n.trueText = document.getElementById("edTrue").value; n.falseText = document.getElementById("edFalse").value; }
+  if (!document.getElementById("edLoopWrap").classList.contains("hidden")) n.inLoop = document.getElementById("edLoop").checked;
+  n.edited = true;
+  renderFlow();
+}
+function addBlock(type) {
+  const at = sel >= 0 ? sel + 1 : nodes.length;
+  const prev = nodes[at - 1];
+  const inLoop = !!prev && type !== "while" && (prev.type === "while" || prev.inLoop);
+  const tpl = {
+    assign: { text: "contador = contador + 1", note: "" },
+    input:  { text: "Ler resposta", note: "" },
+    output: { text: 'Mostrar "Mensagem"', note: "" },
+    if:     { text: "valor > 10", trueText: 'Mostrar "Maior"', falseText: 'Mostrar "Menor ou igual"', note: "" },
+    while:  { text: "continuar == Verdadeiro", note: "" }
+  }[type];
+  nodes.splice(at, 0, Object.assign({ type, inLoop, edited: true }, tpl));
+  simReset();
+  openEditor(at);
+  setTimeout(fitView, 20);
+}
+function moveBlock(d) {
+  const t = sel + d; if (t < 0 || t >= nodes.length) return;
+  [nodes[sel], nodes[t]] = [nodes[t], nodes[sel]];
+  nodes[sel].edited = nodes[t].edited = true;
+  simReset(); openEditor(t);
+}
+function deleteBlock() {
+  if (sel < 0) return;
+  nodes.splice(sel, 1);
+  closeEditor(); simReset(); setTimeout(fitView, 20);
+}
+
+// ============================================================================
+// SIMULAÇÃO (só as variáveis do exemplo, só o caminho percorrido)
+// ============================================================================
+function varName(text) { const m = /ler\s+([\wÀ-ú]+)/i.exec(text || ""); return m ? m[1] : "resposta"; }
+
+function simReset() {
+  simStop();
+  Object.assign(sim, { pc: null, v: {}, log: [], active: -1, branch: null, waiting: false, iters: {}, autoIdx: {}, done: false });
+  document.getElementById("simInputBox").classList.add("hidden");
+  setPill("Parado", "bg-slate-100 text-slate-600");
+  render();
+}
+function simStop() { if (sim.timer) { clearInterval(sim.timer); sim.timer = null; } }
+function setPill(t, cls) { const p = document.getElementById("simPill"); p.textContent = t; p.className = "text-xs px-2 py-1 rounded-full font-bold " + cls; }
+function say(i, text, icon) { sim.log.push({ i, text, icon }); }
+
+function nextPc(i) {
+  const w = whileOf(i);
+  if (w >= 0 && bodyEnd(w) === i) return w;
+  return i + 1;
+}
+
+function simStep(fromAuto) {
+  if (!fromAuto) simStop();
+  if (sel >= 0) closeEditor();
+  if (!nodes.length) return;
+  if (sim.waiting) { if (fromAuto) simSubmit(true); else document.querySelector("#simInputFields input, #simInputFields select, #simInputFields button")?.focus(); return; }
+  if (sim.done) simReset();
+  if (sim.pc === null) { sim.pc = 0; say(-1, "O programa começou.", "🚪"); }
+  if (sim.pc >= nodes.length) { finish(); return; }
+
+  const i = sim.pc, n = nodes[i], v = sim.v, generic = n.edited || (!n.run && !n.cond && !n.ask);
+  sim.active = i; sim.branch = null;
+  setPill(`Passo ${sim.log.length}`, "bg-emerald-100 text-emerald-800");
+
+  if (n.type === "while") {
+    sim.iters[i] = (sim.iters[i] || 0) + 1;
+    let ok = generic ? sim.iters[i] === 1 : !!n.cond(v);
+    let msg = generic ? (ok ? `"${n.text}"? Sim → repete (simulação genérica: 1 volta).` : `"${n.text}"? Não → sai.`) : n.say(v, ok);
+    if (ok && sim.iters[i] > 12) { ok = false; msg = "Parou depois de 12 voltas para não repetir para sempre."; }
+    const end = bodyEnd(i);
+    if (end === i) ok = false;
+    say(i, msg, "🔄");
+    sim.pc = ok ? i + 1 : end + 1;
+  } else if (n.type === "input") {
+    askInput(i, generic);
+    render();
+    return;
+  } else if (n.type === "if") {
+    const ok = generic ? true : !!n.cond(v);
+    sim.branch = ok ? "T" : "F";
+    if (!generic && n.effect) n.effect(v, ok);
+    say(i, generic ? `"${n.text}"? (simulação genérica: seguiu pelo Sim) → ${n.trueText || "Sim"}` : n.say(v, ok), "🚦");
+    sim.pc = nextPc(i);
+  } else {
+    const msg = generic ? (n.type === "output" ? `Mostrou: ${n.text}` : `Executou: ${n.text}`) : n.run(v);
+    say(i, msg, n.type === "output" ? "📢" : "📦");
+    sim.pc = nextPc(i);
+  }
+  if (sim.pc >= nodes.length) { render(); finish(); return; }
+  render();
+}
+
+function askInput(i, generic) {
+  const n = nodes[i], v = sim.v;
+  const fields = generic ? [{ key: varName(n.text), label: n.text, kind: "text", def: "" }] : n.ask;
+  sim.waiting = { i, fields, generic };
+  setPill("Esperando você", "bg-indigo-100 text-indigo-800");
+  const box = document.getElementById("simInputFields");
+  box.innerHTML = fields.map((f, k) => {
+    const label = typeof f.label === "function" ? f.label(v) : f.label;
+    const id = "sf" + k;
+    if (f.kind === "yesno") return `<fieldset><legend class="text-sm font-semibold text-slate-800 mb-1">${esc(label)}</legend><div class="flex gap-2">
+        <label class="flex-1 h-11 flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white cursor-pointer text-sm font-semibold"><input type="radio" name="${id}" value="1" ${f.def ? "checked" : ""}> Sim</label>
+        <label class="flex-1 h-11 flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white cursor-pointer text-sm font-semibold"><input type="radio" name="${id}" value="0" ${!f.def ? "checked" : ""}> Não</label></div></fieldset>`;
+    if (f.kind === "choice") {
+      const opts = typeof f.options === "function" ? f.options(v) : f.options;
+      return `<fieldset><legend class="text-sm font-semibold text-slate-800 mb-1">${esc(label)}</legend><div class="space-y-1">` +
+        opts.map((o, oi) => `<label class="h-11 flex items-center gap-2 px-3 rounded-lg border border-slate-300 bg-white cursor-pointer text-sm"><input type="radio" name="${id}" value="${o[0]}" ${oi === 0 ? "checked" : ""}> ${esc(o)}</label>`).join("") + `</div></fieldset>`;
     }
+    const isNum = f.kind === "number";
+    return `<div><label for="${id}" class="block text-sm font-semibold text-slate-800 mb-1">${esc(label)}</label>
+      <div class="flex gap-2 items-center">
+        ${isNum ? `<button type="button" class="touch-step" onclick="bump('${id}',-1)" aria-label="Diminuir">−</button>` : ""}
+        <input id="${id}" type="${isNum ? "number" : "text"}" ${isNum ? 'inputmode="numeric"' : ""} value="${esc(String(f.def))}" class="flex-1 min-w-0 h-11 px-3 rounded-lg border-2 border-indigo-300 bg-white text-base font-semibold focus:outline-none focus:border-indigo-600" />
+        ${isNum ? `<button type="button" class="touch-step" onclick="bump('${id}',1)" aria-label="Aumentar">+</button>` : ""}
+      </div></div>`;
+  }).join("");
+  document.getElementById("simInputBox").classList.remove("hidden");
+  setTimeout(() => { const el = box.querySelector("input"); if (el && !sim.timer) { el.focus(); el.select && el.select(); } }, 30);
+}
+function bump(id, d) { const el = document.getElementById(id); el.value = (Number(el.value) || 0) + d; }
 
-    function renderSingleNodeShape(n, idx, cx, topY, cls, sw) {
-      const label = esc(shortText(n.text, 25));
+function simSubmit(auto) {
+  const w = sim.waiting; if (!w) return;
+  const n = nodes[w.i], v = sim.v;
+  w.fields.forEach((f, k) => {
+    const id = "sf" + k;
+    let val;
+    if (auto && f.auto) {
+      const key = w.i + ":" + k, idx = sim.autoIdx[key] || 0;
+      val = f.auto[Math.min(idx, f.auto.length - 1)]; sim.autoIdx[key] = idx + 1;
+    } else if (f.kind === "yesno") val = document.querySelector(`input[name="${id}"]:checked`)?.value === "1";
+    else if (f.kind === "choice") val = document.querySelector(`input[name="${id}"]:checked`)?.value;
+    else { const raw = document.getElementById(id).value; val = f.kind === "number" ? Number(raw) : raw; }
+    v[f.key] = val;
+  });
+  sim.waiting = false;
+  document.getElementById("simInputBox").classList.add("hidden");
+  const msg = w.generic ? `Leu: ${w.fields.map(f => f.key + " = " + v[f.key]).join(", ")}` : n.run(v);
+  say(w.i, msg, "🎤");
+  sim.pc = nextPc(w.i);
+  setPill(`Passo ${sim.log.length}`, "bg-emerald-100 text-emerald-800");
+  if (sim.pc >= nodes.length) { render(); finish(); return; }
+  render();
+}
 
-      if (n.type === "assign") {
-        const w = 198, h = 36;
-        return {
-          svg: `
-            <g class="${cls}" onclick="onNodeClick(event, ${idx})" transform="translate(${cx - w/2}, ${topY})">
-              <title>Clique para editar este bloco</title>
-              <rect x="0" y="0" width="${w}" height="${h}" rx="3" fill="#f7f7d4" stroke="#8c8c5a" stroke-width="${sw}"/>
-              <text x="${w/2}" y="22" text-anchor="middle" font-size="11.5" font-weight="500" fill="#1e293b">${label}</text>
-            </g>
-          `,
-          nextY: topY + h
-        };
-      }
+function finish() {
+  simStop();
+  sim.done = true; sim.active = -1; sim.branch = null;
+  say(-1, "O programa terminou. 🏁", "🏁");
+  setPill("Terminou ✓", "bg-blue-100 text-blue-800");
+  render();
+}
+function simAuto() {
+  simReset();
+  sim.timer = setInterval(() => { simStep(true); if (sim.done) simStop(); }, 900);
+}
 
-      if (n.type === "input" || n.type === "output") {
-        const w = 198, h = 36, sk = 12;
-        const fill = (n.type === "output") ? "#d8f8d8" : "#d4eaf7";
-        const stroke = (n.type === "output") ? "#5a8c5a" : "#5a7a8c";
-        const pts = `${sk},0 ${w},0 ${w - sk},${h} 0,${h}`;
-        return {
-          svg: `
-            <g class="${cls}" onclick="onNodeClick(event, ${idx})" transform="translate(${cx - w/2}, ${topY})">
-              <title>Clique para editar este bloco</title>
-              <polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-              <text x="${w/2}" y="22" text-anchor="middle" font-size="11.5" font-weight="500" fill="#1e293b">${label}</text>
-            </g>
-          `,
-          nextY: topY + h
-        };
-      }
+let lastVars = {};
+function renderVars() {
+  const p = PRESETS[presetKey], box = document.getElementById("varsBox");
+  const anyEdited = nodes.some(n => n.edited);
+  let list = p.watch.map(w => ({ key: w[0], label: w[1], fmt: w[2] }));
+  if (anyEdited || !list.length) {
+    Object.keys(sim.v).filter(k => !k.startsWith("_") && !list.some(l => l.key === k)).forEach(k => list.push({ key: k, label: k }));
+  }
+  if (!list.length) { box.innerHTML = `<p class="col-span-2 text-sm text-slate-500">As gavetas aparecem quando o programa guardar algum valor.</p>`; return; }
+  box.innerHTML = list.map(l => {
+    const raw = sim.v[l.key];
+    const shown = raw === undefined ? "—" : (l.fmt ? l.fmt(raw) : raw);
+    const changed = raw !== undefined && lastVars[l.key] !== raw;
+    return `<div class="var-card ${changed ? "pulse" : ""} rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+      <p class="text-xs text-slate-500 truncate">${esc(l.label)}</p>
+      <p class="text-sm font-bold text-slate-900 truncate font-mono">${esc(String(shown))}</p></div>`;
+  }).join("");
+  lastVars = Object.assign({}, sim.v);
+  setTimeout(() => box.querySelectorAll(".pulse").forEach(el => el.classList.remove("pulse")), 700);
+}
+function renderLog() {
+  const box = document.getElementById("logBox");
+  if (!sim.log.length) {
+    box.innerHTML = `<li class="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">Clique em <strong>▶ Próximo passo</strong> na barra de baixo do desenho para ver o programa funcionando, um bloco por vez.</li>`;
+    return;
+  }
+  const items = sim.log.slice(-7);
+  box.innerHTML = items.map((l, k) => {
+    const last = k === items.length - 1;
+    return `<li class="flex gap-2 rounded-lg px-2.5 py-2 ${last ? "bg-emerald-50 border border-emerald-300 text-slate-900 font-medium" : "text-slate-500"}"><span aria-hidden="true">${l.icon}</span><span>${esc(l.text)}</span></li>`;
+  }).join("");
+}
 
-      if (n.type === "if") {
-        const dw = 144, dh = 52;
-        const dPts = `${dw/2},0 ${dw},${dh/2} ${dw/2},${dh} 0,${dh/2}`;
-        const midY = topY + dh/2;
-        const boxY = topY + dh + 8;
-        const mergeY = boxY + 50;
+// ============================================================================
+// ETAPA 3: TEMAS, PRÉVIA E ARQUIVOS
+// ============================================================================
+function previewHtml(t, title, msg, big) {
+  const pad = big ? 22 : 8, fs = big ? 1 : 0.62;
+  const btnShadow = t.btnShadow || "none";
+  return `<div style="background:${t.bg};border-radius:${big ? 16 : 10}px;padding:${pad}px;font-family:${t.font}">
+    <div style="background:${t.card};border:${t.border};border-radius:${t.radius}px;box-shadow:${t.shadow};padding:${big ? 18 : 7}px;${t.name === "Vidro Suave" ? "backdrop-filter:blur(8px);" : ""}">
+      <div style="color:${t.text};font-weight:800;font-size:${16 * fs}px;line-height:1.2;margin-bottom:${big ? 6 : 3}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>
+      <div style="color:${t.muted};font-size:${13 * fs}px;margin-bottom:${big ? 12 : 5}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(msg)}</div>
+      <div style="display:flex;gap:${big ? 8 : 4}px">
+        <div style="flex:1;height:${big ? 42 : 16}px;border:${t.border};border-radius:${Math.max(4, t.radius - 4)}px;background:${t.bg.startsWith("linear") ? "rgba(255,255,255,.7)" : t.bg}"></div>
+        <div style="padding:0 ${big ? 16 : 6}px;height:${big ? 42 : 16}px;display:flex;align-items:center;border-radius:${Math.max(4, t.radius - 4)}px;background:${t.accent};color:${t.onAccent};font-weight:800;font-size:${13 * fs}px;box-shadow:${btnShadow};${t.name === "Neobrutal" ? "border:2px solid #000;" : ""}">Enviar</div>
+      </div>
+    </div></div>`;
+}
+function firstMessage() {
+  const o = nodes.find(n => n.type === "output");
+  return o ? o.text.replace(/^mostrar\s*/i, "").replace(/^"|"$/g, "") : "Seu aplicativo aqui";
+}
+function renderStep3() {
+  const title = document.getElementById("projName").value || "Meu aplicativo";
+  document.getElementById("themeGrid").innerHTML = Object.entries(THEMES).map(([k, t]) => `
+    <button type="button" class="theme-card ${k === themeKey ? "on" : ""}" onclick="themeKey='${k}';renderStep3()" aria-pressed="${k === themeKey}">
+      ${previewHtml(t, title, "Prévia", false)}
+      <p class="text-xs font-bold text-slate-800 mt-1.5 px-0.5">${esc(t.name)}</p>
+    </button>`).join("");
+  document.getElementById("bigPreview").innerHTML = previewHtml(THEMES[themeKey], title, firstMessage(), true);
+  setFile(fileMode, true);
+}
+function setFile(mode, quiet) {
+  fileMode = mode;
+  ["COMBO", "GEMINI.md", "CLAUDE.md", "DESIGN.md"].forEach(m => {
+    const b = document.getElementById("seg-" + m);
+    b.classList.toggle("on", m === mode); b.setAttribute("aria-selected", m === mode);
+  });
+  const ex = {
+    "COMBO": "🚀 <strong>Tudo junto:</strong> o fluxograma e a aparência num texto só. É o mais fácil: copie e cole direto no chat da IA.",
+    "GEMINI.md": "📘 <strong>GEMINI.md:</strong> as regras do projeto. Salve na pasta do projeto e o Gemini / Antigravity lê sozinho antes de cada tarefa.",
+    "CLAUDE.md": "📙 <strong>CLAUDE.md:</strong> as mesmas regras, no arquivo que o Claude Code lê sozinho.",
+    "DESIGN.md": "🎨 <strong>DESIGN.md:</strong> só a aparência: cores, estilo e como os botões se comportam em cada tela."
+  };
+  document.getElementById("fileExplain").innerHTML = ex[mode];
+  document.getElementById("mdOut").value = buildMd();
+}
+function buildMd() {
+  const title = document.getElementById("projName").value || "Meu aplicativo";
+  const t = THEMES[themeKey];
+  const tag = { assign: "VARIÁVEL", input: "ENTRADA", output: "SAÍDA", while: "LAÇO ENQUANTO", if: "DECISÃO SE/SENÃO" };
+  const steps = nodes.length ? nodes.map((n, i) => {
+    let l = `${i + 1}. ${n.inLoop ? "↳ (dentro da repetição) " : ""}**[${tag[n.type]}]** \`${n.text}\``;
+    if (n.type === "if") l += `\n   - **Se sim:** \`${n.trueText || "seguir"}\`\n   - **Se não:** \`${n.falseText || "seguir"}\``;
+    if (n.note) l += `\n   - *Para quê:* ${n.note}`;
+    return l;
+  }).join("\n") : "_(fluxograma ainda vazio)_";
+  const ux = `## Regras de interface
+- Layout compacto, sem barras de rolagem desnecessárias.
+- Uma ação principal por vez, com feedback imediato e legível (contraste mínimo 4.5:1).
+- Campos numéricos sem as setinhas nativas do navegador (\`-webkit-appearance: none; appearance: textfield;\`).
+- **Computador (> 1024px) e Celular (< 768px):** campo limpo, sem botões extras (\`inputmode="numeric"\` no celular).
+- **iPad / Tablet (768px a 1024px):** botões \`-\` e \`+\` de 48x48px ao lado do campo, confortáveis para o dedo.`;
 
-        const rightX = cx + 82;
-        const leftX = cx - 84;
-        const tText = esc(shortText(n.trueText || "Sim", 18));
-        const fText = esc(shortText(n.falseText || "Não", 18));
+  if (fileMode === "DESIGN.md") return `# DESIGN.md — ${title}
 
-        return {
-          svg: `
-            <g class="${cls}" onclick="onNodeClick(event, ${idx})">
-              <title>Clique para editar esta decisão</title>
-              <text x="${cx - dw/2 - 24}" y="${midY - 6}" font-size="10.5" font-weight="700" fill="#b91c1c">Falso</text>
-              <polyline points="${cx - dw/2},${midY} ${leftX},${midY} ${leftX},${boxY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
-              <g transform="translate(${leftX - 60}, ${boxY})">
-                <polygon points="7,0 120,0 113,28 0,28" fill="#d4eaf7" stroke="#5a7a8c" stroke-width="1.3"/>
-                <text x="60" y="18" text-anchor="middle" font-size="10" fill="#1e293b">${fText}</text>
-              </g>
-              <polyline points="${leftX},${boxY + 28} ${leftX},${mergeY} ${cx - 7},${mergeY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+## Estilo: ${t.name}
+- ${t.desc}
+- Fundo \`${t.bg}\`, cartão \`${t.card}\`, texto \`${t.text}\`, destaque \`${t.accent}\`, cantos de ${t.radius}px.
 
-              <text x="${cx + dw/2 + 4}" y="${midY - 6}" font-size="10.5" font-weight="700" fill="#15803d">Verdadeiro</text>
-              <polyline points="${cx + dw/2},${midY} ${rightX},${midY} ${rightX},${boxY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
-              <g transform="translate(${rightX - 62}, ${boxY})">
-                <polygon points="7,0 124,0 117,28 0,28" fill="#d8f8d8" stroke="#5a8c5a" stroke-width="1.3"/>
-                <text x="62" y="18" text-anchor="middle" font-size="10" fill="#1e293b">${tText}</text>
-              </g>
-              <polyline points="${rightX},${boxY + 28} ${rightX},${mergeY} ${cx + 7},${mergeY}" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr)"/>
+${ux}`;
+  if (fileMode === "GEMINI.md" || fileMode === "CLAUDE.md") return `# ${fileMode} — ${title}
 
-              <g transform="translate(${cx - dw/2}, ${topY})">
-                <polygon points="${dPts}" fill="#f5d8d8" stroke="#8c5a5a" stroke-width="${sw}"/>
-                <text x="${dw/2}" y="${dh/2 + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1e293b">${label}</text>
-              </g>
-              <circle cx="${cx}" cy="${mergeY}" r="5" fill="#f5d8d8" stroke="#8c5a5a" stroke-width="1.5"/>
-            </g>
-          `,
-          nextY: mergeY + 6
-        };
-      }
+## Arquitetura baseada em fluxograma
+1. Siga estritamente a ordem dos blocos abaixo, sem inventar etapas.
+2. Entregue um único arquivo \`index.html\` autocontido (HTML + Tailwind CSS + JS puro).
+3. Comente cada bloco do JavaScript referenciando o fluxograma (\`// [BLOCO 1: VARIÁVEL]\`, \`// [BLOCO 2: SAÍDA]\`, \`// [BLOCO 3: LAÇO ENQUANTO]\`, \`// [BLOCO 4: DECISÃO SE/SENÃO]\`).
 
-      return { svg: "", nextY: topY + 36 };
-    }
+## Fluxograma
+${steps}
 
-    function drawArrow(x1, y1, x2, y2) {
-      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#334155" stroke-width="1.7" marker-end="url(#arr)"/>`;
-    }
+## Aparência
+Siga o \`DESIGN.md\` (estilo ${t.name}).
 
-    // =========================================================================
-    // 6. CLIQUE NO BLOCO -> ABRE O EDITOR CONTEXTUAL!
-    // =========================================================================
-    function onNodeClick(e, idx) {
-      e.stopPropagation();
-      // Se estiver no modo mãozinha ou arrastando a tela, não abre o editor por engano
-      if (canvasTool === "hand" || spacePressed || didDrag) return;
-      openBlockEditor(idx);
-    }
+${ux}`;
+  return `Crie o aplicativo **"${title}"** em um único arquivo \`index.html\` (HTML, Tailwind CSS e JavaScript puro), seguindo exatamente este fluxograma e este estilo.
 
-    function openBlockEditor(idx) {
-      selectedIdx = idx;
-      editorOpen = true;
-      document.getElementById("blockEditorPopover").classList.remove("hidden");
-      renderFlowchart();
-      renderEditorPanel();
-      setTimeout(() => {
-        const inp = document.getElementById("editorMainInput");
-        if (inp) inp.focus();
-      }, 30);
-    }
+### 1. Fluxograma (a lógica)
+${steps}
 
-    function closeBlockEditor() {
-      editorOpen = false;
-      selectedIdx = -1;
-      document.getElementById("blockEditorPopover").classList.add("hidden");
-      renderFlowchart();
-    }
+### 2. Estilo visual: ${t.name}
+- ${t.desc}
 
-    function renderEditorPanel() {
-      const n = nodes[selectedIdx];
-      if (!n) return;
+### 3. Interface
+- Sem barras de rolagem desnecessárias; uma ação principal por vez.
+- Campos numéricos sem as setinhas nativas. No computador e no celular, campo limpo; no iPad/Tablet (768px a 1024px), botões \`-\` e \`+\` de 48x48px.
+- Comente o JavaScript apontando cada bloco do fluxograma.`;
+}
+function copyMd() {
+  const a = document.getElementById("mdOut");
+  a.value = buildMd();
+  const done = () => {
+    document.getElementById("btnCopy").textContent = "✅ Copiado! Agora cole na IA";
+    document.getElementById("copyMsg").textContent = "Texto na área de transferência";
+    setTimeout(() => { document.getElementById("btnCopy").textContent = "📋 Copiar para a IA"; document.getElementById("copyMsg").textContent = ""; }, 2400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.value).then(done, () => { legacyCopy(a); done(); });
+  else { legacyCopy(a); done(); }
+}
+function legacyCopy(a) {
+  const d = a.closest("details"), open = d.open; d.open = true;
+  a.select(); try { document.execCommand("copy"); } catch (e) {}
+  d.open = open;
+}
+function downloadMd() {
+  const name = fileMode === "COMBO" ? "PROMPT-PROJETO.md" : fileMode;
+  const url = URL.createObjectURL(new Blob([buildMd()], { type: "text/markdown;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
 
-      const meta = BLOCK_META[n.type] || BLOCK_META.assign;
-      document.getElementById("editorTypeBadge").textContent = meta.label;
-      document.getElementById("editorMainInput").value = n.text || "";
-      document.getElementById("editorNoteInput").value = n.note || "";
-      document.getElementById("editorMetaphorCard").innerHTML = meta.metaphor;
+// ============================================================================
+// GUIA
+// ============================================================================
+function openGuide(tab) { document.getElementById("guide").classList.remove("hidden"); guideTab(tab || "porque"); }
+function closeGuide() { document.getElementById("guide").classList.add("hidden"); }
+function guideTab(t) {
+  ["porque", "formas", "telas"].forEach(k => {
+    document.getElementById("gp-" + k).classList.toggle("hidden", k !== t);
+    document.getElementById("g-" + k).classList.toggle("on", k === t);
+  });
+  if (t === "telas") setDevice(window._dev || "pc");
+}
+function renderFormas() {
+  const order = [["Início / Fim", "#e8d5f5", "#7a5c91", "🚪 <strong>Porta da loja:</strong> onde o programa abre e onde termina.", "terminal"]]
+    .concat(["assign", "input", "output", "if", "while"].map(k => [SHAPES[k].name, SHAPES[k].fill, SHAPES[k].stroke, SHAPES[k].metaphor, SHAPES[k].jargon]));
+  document.getElementById("gp-formas").innerHTML = order.map(o => `
+    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+      <span class="inline-block px-2.5 py-1 rounded-lg text-sm font-bold" style="background:${o[1]};border:2px solid ${o[2]};color:#1e293b">${o[0]}</span>
+      <p class="text-sm text-slate-700">${o[3]}</p>
+      <p class="text-xs text-slate-500">No jargão: <em>${o[4]}</em></p>
+    </div>`).join("");
+}
+let labSecret = 42, labTries = 0;
+function setDevice(d) {
+  window._dev = d;
+  const g = document.getElementById("labGame");
+  g.classList.remove("force-pc", "force-ipad", "force-cel"); g.classList.add("force-" + d);
+  ["pc", "ipad", "cel"].forEach(k => document.getElementById("dev-" + k).classList.toggle("on", k === d));
+  document.getElementById("devRule").innerHTML = {
+    pc: "💻 <strong>Computador:</strong> campo limpo, sem setinhas e sem botões extras. Digita no teclado e aperta Enter.",
+    ipad: "📱 <strong>iPad / Tablet:</strong> aparecem botões − e + de 48px, do tamanho certo para o dedo.",
+    cel: "📱 <strong>Celular:</strong> campo limpo; o teclado numérico grande abre sozinho."
+  }[d];
+}
+function labStep(d) { const i = document.getElementById("labInput"); i.value = Math.min(100, Math.max(1, (Number(i.value) || 50) + d)); }
+function labPlay() {
+  const p = Number(document.getElementById("labInput").value), fb = document.getElementById("labFeedback");
+  if (!p || p < 1 || p > 100) { fb.textContent = "⚠️ Digite um número de 1 a 100"; return; }
+  labTries++; document.getElementById("labTries").textContent = "Tentativas: " + labTries;
+  const d = Math.abs(labSecret - p);
+  const r = d === 0 ? ["🎉 Você acertou! Era " + labSecret, "#065f46"] : d <= 5 ? ["🔥 Muito Quente!", "#9a3412"] : d <= 15 ? ["☀️ Quente!", "#92400e"] : d <= 30 ? ["❄️ Frio!", "#1e40af"] : ["🥶 Muito Frio!", "#3730a3"];
+  fb.textContent = r[0]; fb.style.background = r[1];
+}
+function labReset() { labSecret = Math.floor(Math.random() * 100) + 1; labTries = 0; document.getElementById("labTries").textContent = "Tentativas: 0"; const fb = document.getElementById("labFeedback"); fb.textContent = "🎲 Novo número sorteado!"; fb.style.background = ""; }
 
-      const ifBox = document.getElementById("editorIfBranches");
-      if (n.type === "if") {
-        ifBox.classList.remove("hidden");
-        document.getElementById("editorTrueInput").value = n.trueText || "";
-        document.getElementById("editorFalseInput").value = n.falseText || "";
-      } else {
-        ifBox.classList.add("hidden");
-      }
+// ============================================================================
+// TOUR DE PRIMEIRO USO
+// ============================================================================
+const TOUR = [
+  { step: 1, target: "#galleryGrid", text: "Escolha um problema. Cada cartão abre um fluxograma pronto que você pode mudar." },
+  { step: 2, target: "#btnNext", text: "Clique em ▶ Próximo passo para ver o programa rodar, um bloco por vez. Clique num bloco para editá-lo." },
+  { step: 2, target: "#btnGoAI", text: "Quando gostar do resultado, leve para a IA: escolha o estilo e copie o texto pronto." }
+];
+let tourIdx = -1;
+function startTour(force) {
+  if (!force && localStorage.getItem("flow2ai_tour") === "ok") return;
+  tourIdx = 0;
+  if (step !== TOUR[0].step) goStep(TOUR[0].step); else showTour();
+}
+function tourOnStep() {
+  if (tourIdx < 0) return;
+  while (tourIdx < TOUR.length && TOUR[tourIdx].step < step) tourIdx++;
+  if (tourIdx >= TOUR.length) { endTour(); return; }
+  setTimeout(showTour, 60);
+}
+function showTour() {
+  const card = document.getElementById("tourCard");
+  const t = TOUR[tourIdx];
+  if (!t || t.step !== step) { card.classList.add("hidden"); return; }
+  const el = document.querySelector(t.target);
+  if (!el) return;
+  document.getElementById("tourStep").textContent = `Dica ${tourIdx + 1} de ${TOUR.length}`;
+  document.getElementById("tourText").textContent = t.text;
+  document.getElementById("tourNextBtn").textContent = tourIdx === TOUR.length - 1 ? "Entendi" : (TOUR[tourIdx + 1].step !== step ? "Abrir um exemplo" : "Próximo");
+  card.classList.remove("hidden");
+  const r = el.getBoundingClientRect(), cw = 320, ch = card.offsetHeight || 150;
+  let top = r.top - ch - 12 > 8 ? r.top - ch - 12 : Math.min(window.innerHeight - ch - 8, r.bottom + 12);
+  if (t.target === "#galleryGrid") top = Math.max(8, r.top + 8);
+  let left = Math.min(window.innerWidth - cw - 8, Math.max(8, r.left + r.width / 2 - cw / 2));
+  card.style.top = top + "px"; card.style.left = left + "px";
+  document.querySelectorAll(".tour-ring").forEach(x => x.classList.remove("tour-ring", "ring-4", "ring-emerald-400", "ring-offset-2"));
+  if (t.target !== "#galleryGrid") el.classList.add("tour-ring", "ring-4", "ring-emerald-400", "ring-offset-2");
+}
+function tourNext() {
+  tourIdx++;
+  if (tourIdx >= TOUR.length) { endTour(); return; }
+  if (TOUR[tourIdx].step !== step) { loadPreset(presetKey || "quente_frio", true); }
+  else showTour();
+}
+function endTour() {
+  tourIdx = -1;
+  localStorage.setItem("flow2ai_tour", "ok");
+  document.getElementById("tourCard").classList.add("hidden");
+  document.querySelectorAll(".tour-ring").forEach(x => x.classList.remove("tour-ring", "ring-4", "ring-emerald-400", "ring-offset-2"));
+}
+window.addEventListener("resize", () => { if (step === 2) fitView(); if (tourIdx >= 0) showTour(); });
 
-      const loopWrap = document.getElementById("editorLoopToggleWrap");
-      if (n.type === "while") {
-        loopWrap.classList.add("hidden");
-      } else {
-        loopWrap.classList.remove("hidden");
-        document.getElementById("editorInLoopCheckbox").checked = !!n.inLoop;
-      }
-    }
+// ============================================================================
+function esc(s) { return String(s ?? "").replace(/[<>&'"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&#39;", '"': "&quot;" }[c])); }
 
-    function saveNodeEdits() {
-      const n = nodes[selectedIdx];
-      if (!n) return;
-      n.text = document.getElementById("editorMainInput").value;
-      n.note = document.getElementById("editorNoteInput").value;
-      if (n.type === "if") {
-        n.trueText = document.getElementById("editorTrueInput").value;
-        n.falseText = document.getElementById("editorFalseInput").value;
-      }
-      if (n.type !== "while") {
-        n.inLoop = document.getElementById("editorInLoopCheckbox").checked;
-      }
-      renderFlowchart();
-      updateMarkdownPreview();
-    }
-
-    function insertBlock(type) {
-      const insertPos = (selectedIdx >= 0) ? selectedIdx + 1 : nodes.length;
-      const refNode = nodes[selectedIdx >= 0 ? selectedIdx : nodes.length - 1];
-      const inheritLoop = refNode ? (refNode.type === "while" || refNode.inLoop) : false;
-
-      const templates = {
-        assign: { type: "assign", text: "contador = contador + 1", inLoop: inheritLoop, note: "Atualiza variável na memória" },
-        input:  { type: "input",  text: "Ler valorDigitado",       inLoop: inheritLoop, note: "Lê entrada do usuário" },
-        output: { type: "output", text: "Mostrar \"Resultado\"",   inLoop: inheritLoop, note: "Exibe mensagem na tela" },
-        while:  { type: "while",  text: "condicao != fim",         inLoop: false,       note: "Repete enquanto verdadeiro" },
-        if:     { type: "if",     text: "valor <= 15",             inLoop: inheritLoop, trueText: "Mostrar \"Quente\"", falseText: "Mostrar \"Frio\"", note: "Avalia condição" }
-      };
-      const newNode = Object.assign({ id: "b" + Date.now() }, templates[type]);
-      nodes.splice(insertPos, 0, newNode);
-      updateMarkdownPreview();
-      openBlockEditor(insertPos);
-    }
-
-    function moveNode(dir) {
-      const target = selectedIdx + dir;
-      if (target < 0 || target >= nodes.length) return;
-      const tmp = nodes[selectedIdx];
-      nodes[selectedIdx] = nodes[target];
-      nodes[target] = tmp;
-      selectedIdx = target;
-      renderAll();
-    }
-
-    function removeSelectedNode() {
-      if (nodes.length <= 1) return;
-      nodes.splice(selectedIdx, 1);
-      closeBlockEditor();
-      updateMarkdownPreview();
-    }
-
-    // =========================================================================
-    // 7. SIMULADOR PASSO A PASSO
-    // // [BLOCO 1: VARIÁVEL] secreto = aleatorio(100) + 1
-    // // [BLOCO 2: SAÍDA] Mostrar "Adivinhe o número de 1 a 100"
-    // // [BLOCO 3: LAÇO ENQUANTO] Enquanto palpite != secreto
-    // // [BLOCO 4: DECISÃO SE/SENÃO] Avaliar diferenca -> Muito Quente, Quente, Frio ou Muito Frio
-    // =========================================================================
-    function calcularTemperatura(secreto, palpite) {
-      const dif = Math.abs(secreto - palpite);
-      if (dif === 0) return { rotulo: "🎉 Você Acertou!", dif: 0 };
-      if (dif <= 5)  return { rotulo: "🔥 Muito Quente! (dif: " + dif + ")", dif };
-      if (dif <= 15) return { rotulo: "☀️ Quente! (dif: " + dif + ")", dif };
-      if (dif <= 30) return { rotulo: "❄️ Frio! (dif: " + dif + ")", dif };
-      return { rotulo: "🥶 Muito Frio! (dif: " + dif + ")", dif };
-    }
-
-    function startOrStepSim() {
-      if (simWaitingInput) {
-        confirmSimInput();
-        return;
-      }
-      if (simIdx === -1) {
-        simIdx = 0;
-        simVars = { secreto: 42, palpite: "?", diferenca: "?", tentativas: 0, dica: "Iniciando" };
-      } else {
-        simIdx++;
-      }
-      if (simIdx >= nodes.length) {
-        finishSim();
-        return;
-      }
-      executeCurrentSimStep();
-    }
-
-    function executeCurrentSimStep() {
-      const n = nodes[simIdx];
-      const pill = document.getElementById("simStatusPill");
-      pill.textContent = `Passo ${simIdx + 1}/${nodes.length}`;
-      pill.className = "text-xs px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800";
-
-      const consoleBox = document.getElementById("simConsoleBox");
-      const inputBox = document.getElementById("simInteractiveInputBox");
-      const watchBar = document.getElementById("watchInlineBar");
-      inputBox.classList.add("hidden");
-      watchBar.classList.remove("hidden");
-
-      if (n.type === "assign") {
-        if (n.text.includes("diferenca") && simVars.palpite !== "?") {
-          const info = calcularTemperatura(Number(simVars.secreto), Number(simVars.palpite));
-          simVars.diferenca = info.dif;
-          simVars.dica = info.rotulo;
-          consoleBox.textContent = `⚙️ Distância calculada: |${simVars.secreto} - ${simVars.palpite}| = ${info.dif}`;
-        } else {
-          consoleBox.textContent = `⚙️ Memória: ${n.text}`;
-        }
-      } else if (n.type === "output") {
-        consoleBox.textContent = `📢 ${n.text}`;
-      } else if (n.type === "while") {
-        consoleBox.textContent = `🔄 Laço (${n.text}) → Verdadeiro`;
-      } else if (n.type === "input") {
-        simWaitingInput = true;
-        inputBox.classList.remove("hidden");
-        document.getElementById("simInputPromptLabel").textContent = `🎤 ${n.text} (segredo: 42):`;
-        consoleBox.textContent = `⏸ Digite um número abaixo para testar:`;
-      } else if (n.type === "if") {
-        if (activePresetKey === "quente_frio" && simVars.palpite !== "?") {
-          const info = calcularTemperatura(Number(simVars.secreto), Number(simVars.palpite));
-          simVars.diferenca = info.dif;
-          simVars.dica = info.rotulo;
-          consoleBox.textContent = `🌡️ Decisão: ${info.rotulo}`;
-        } else {
-          consoleBox.textContent = `🚦 Decisão: ${n.text} → ${n.trueText || "Verdadeiro"}`;
-        }
-      }
-
-      watchBar.textContent = `secreto=${simVars.secreto} | palpite=${simVars.palpite} | tentativas=${simVars.tentativas}`;
-      renderFlowchart();
-    }
-
-    function adjustSimInput(delta) {
-      const inp = document.getElementById("simUserValueInput");
-      inp.value = Math.min(100, Math.max(1, (parseInt(inp.value, 10) || 45) + delta));
-    }
-
-    function toggleSimIpadPreview() {
-      simIpadMode = !simIpadMode;
-      document.getElementById("simInputRow").classList.toggle("force-ipad-mode", simIpadMode);
-      document.getElementById("btnToggleIpadSim").textContent = simIpadMode ? "💻 Modo PC" : "📱 Modo iPad";
-    }
-
-    function confirmSimInput() {
-      const val = parseInt(document.getElementById("simUserValueInput").value, 10) || 45;
-      simVars.palpite = val;
-      simVars.tentativas++;
-      const info = calcularTemperatura(Number(simVars.secreto), val);
-      simVars.diferenca = info.dif;
-      simVars.dica = info.rotulo;
-      simWaitingInput = false;
-      document.getElementById("simInteractiveInputBox").classList.add("hidden");
-      document.getElementById("simConsoleBox").textContent = `✅ Leu ${val} → ${info.rotulo}`;
-      document.getElementById("watchInlineBar").textContent = `secreto=${simVars.secreto} | palpite=${simVars.palpite} | dif=${simVars.diferenca}`;
-    }
-
-    function autoRunSim() {
-      resetSim();
-      simTimer = setInterval(() => {
-        if (simWaitingInput) confirmSimInput();
-        else startOrStepSim();
-        if (simIdx === -1) { clearInterval(simTimer); simTimer = null; }
-      }, 700);
-    }
-
-    function finishSim() {
-      if (simTimer) { clearInterval(simTimer); simTimer = null; }
-      simIdx = -1;
-      simWaitingInput = false;
-      document.getElementById("simInteractiveInputBox").classList.add("hidden");
-      const pill = document.getElementById("simStatusPill");
-      pill.textContent = "Concluído ✓";
-      pill.className = "text-xs px-2 py-0.5 rounded-full font-bold bg-blue-100 text-blue-800";
-      document.getElementById("simConsoleBox").textContent = "🎉 Fluxo concluído! Copie seu arquivo .MD à direita.";
-      renderFlowchart();
-    }
-
-    function resetSim() {
-      if (simTimer) { clearInterval(simTimer); simTimer = null; }
-      simIdx = -1;
-      simWaitingInput = false;
-      document.getElementById("simInteractiveInputBox").classList.add("hidden");
-      document.getElementById("watchInlineBar").classList.add("hidden");
-      const pill = document.getElementById("simStatusPill");
-      pill.textContent = "Pronto";
-      pill.className = "text-xs px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600";
-      document.getElementById("simConsoleBox").innerHTML = "Clique em <strong>▶ Passo</strong> acima para ver o fluxograma funcionando.";
-      renderFlowchart();
-    }
-
-    // =========================================================================
-    // 8. LABORATÓRIO UX (ABA 2)
-    // =========================================================================
-    function setDevicePreview(mode) {
-      const c = document.getElementById("liveGameContainer");
-      c.classList.remove("force-desktop-mode", "force-ipad-mode", "force-mobile-mode");
-      c.classList.add("force-" + mode + "-mode");
-
-      ["desktop", "ipad", "mobile"].forEach(m => {
-        document.getElementById("dev-btn-" + m).className = (m === mode)
-          ? "px-2.5 py-1 rounded text-xs font-bold bg-indigo-600 text-white cursor-pointer"
-          : "px-2.5 py-1 rounded text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer";
-      });
-
-      const texts = {
-        desktop: "💻 <strong>Computador (&gt; 1024px):</strong> Campo limpo sem setas nativas nem botões extras. Digitação rápida no teclado.",
-        ipad:    "📱 <strong>iPad / Tablet (768px a 1024px):</strong> Botões <code>−</code> e <code>+</code> grandes (<code>48x48px</code>) perfeitos para tocar com o dedo!",
-        mobile:  "📱 <strong>Celular (&lt; 768px):</strong> Campo limpo com <code>inputmode=\"numeric\"</code> para subir o teclado numérico nativo sem espremer a tela."
-      };
-      document.getElementById("deviceRuleExplanation").innerHTML = texts[mode];
-    }
-
-    function stepLiveGuess(delta) {
-      const inp = document.getElementById("liveGuessInput");
-      inp.value = Math.min(100, Math.max(1, (parseInt(inp.value, 10) || 50) + delta));
-    }
-
-    function playLiveTurn() {
-      const inp = document.getElementById("liveGuessInput");
-      const p = parseInt(inp.value, 10);
-      const fb = document.getElementById("liveGameFeedback");
-      if (isNaN(p) || p < 1 || p > 100) {
-        fb.style.background = "#3f1d2e"; fb.style.borderColor = "#f43f5e";
-        fb.textContent = "⚠️ Digite um número entre 1 e 100!";
-        return;
-      }
-      liveAttempts++;
-      document.getElementById("liveAttemptsText").textContent = "Tentativas: " + liveAttempts;
-      const dif = Math.abs(liveSecret - p);
-      if (dif === 0) {
-        fb.style.background = "#064e3b"; fb.style.borderColor = "#10b981";
-        fb.textContent = `🎉 VOCÊ ACERTOU! O número secreto era ${liveSecret} (${liveAttempts} tentativas)!`;
-      } else if (dif <= 5) {
-        fb.style.background = "#7c2d12"; fb.style.borderColor = "#f97316";
-        fb.textContent = "🔥 MUITO QUENTE! Está pertinho (diferença de até 5)!";
-      } else if (dif <= 15) {
-        fb.style.background = "#78350f"; fb.style.borderColor = "#f59e0b";
-        fb.textContent = "☀️ QUENTE! Está chegando perto!";
-      } else if (dif <= 30) {
-        fb.style.background = "#1e3a8a"; fb.style.borderColor = "#38bdf8";
-        fb.textContent = "❄️ FRIO! Ainda está um pouco distante.";
-      } else {
-        fb.style.background = "#1e1b4b"; fb.style.borderColor = "#818cf8";
-        fb.textContent = "🥶 MUITO FRIO! Passou longe (mais de 30 de distância).";
-      }
-    }
-
-    function resetLiveGame() {
-      liveSecret = Math.floor(Math.random() * 100) + 1;
-      liveAttempts = 0;
-      document.getElementById("liveGuessInput").value = "";
-      document.getElementById("liveAttemptsText").textContent = "Tentativas: 0";
-      const fb = document.getElementById("liveGameFeedback");
-      fb.style.background = "#1e293b"; fb.style.borderColor = "#334155";
-      fb.textContent = "🎲 Novo número sorteado entre 1 e 100! Faça seu chute.";
-    }
-
-    // =========================================================================
-    // 9. GERADOR DE ARQUIVOS .MD (COM 8 TEMAS E SEM JARGÃO DESNECESSÁRIO)
-    // =========================================================================
-    function setMdMode(mode) {
-      currentMdMode = mode;
-      ["DESIGN.md", "GEMINI.md", "CLAUDE.md", "COMBO"].forEach(m => {
-        document.getElementById("md-mode-" + m).classList.toggle("active", m === mode);
-      });
-      const hints = {
-        "DESIGN.md": "💡 Define tema, cores, layout sem rolagem desnecessária e botões táteis.",
-        "GEMINI.md": "💡 Lido automaticamente pelo Gemini / Antigravity para seguir seu fluxograma.",
-        "CLAUDE.md": "💡 Lido automaticamente pelo Claude Code para manter a arquitetura limpa.",
-        "COMBO":     "💡 Texto único pronto para colar direto em qualquer chat de IA."
-      };
-      document.getElementById("mdFooterHint").textContent = hints[mode];
-      updateMarkdownPreview();
-    }
-
-    function updateMarkdownPreview() {
-      const title = document.getElementById("projectTitleInput").value || "Meu Aplicativo";
-      const theme = THEMES[activeThemeKey] || THEMES.indigo_night;
-
-      const stepsText = nodes.map((n, i) => {
-        const tag = {
-          assign: "VARIÁVEL / PROCESSO",
-          input:  "ENTRADA",
-          output: "SAÍDA",
-          while:  "LAÇO ENQUANTO",
-          if:     "DECISÃO SE/SENÃO"
-        }[n.type];
-        const prefix = n.inLoop ? "   ↳ *(No laço)* " : "";
-        let line = `${i + 1}. ${prefix}**[${tag}]** \`${n.text}\``;
-        if (n.type === "if") {
-          line += `\n   - **Verdadeiro:** \`${n.trueText || "Seguir"}\` | **Falso:** \`${n.falseText || "Continuar"}\``;
-        }
-        if (n.note) line += `\n   - *Objetivo:* ${n.note}`;
-        return line;
-      }).join("\n");
-
-      const uxRules = `## Ergonomia e Regras de Interface
-- **Evitar barras de rolagem:** Layout compacto e bem distribuído na tela visível.
-- **Campos numéricos limpos:** Ocultar sempre as setas nativas do navegador (\`-webkit-appearance: none; appearance: textfield;\`).
-- **Adaptação por tela:**
-  - **Computador (\`> 1024px\`) e Celular (\`< 768px\`):** Campo limpo sem botões extras (\`inputmode="numeric"\` no celular).
-  - **iPad / Tablet (\`768px\` a \`1024px\`):** Exibir botões grandes de \`-\` e \`+\` (\`48x48px\`) ao lado do campo para clique confortável com o dedo.`;
-
-      let out = "";
-      if (currentMdMode === "DESIGN.md") {
-        out = `# DESIGN.md — ${title}
-
-## Tema Visual: ${theme.name}
-- **Direção Estética:** ${theme.desc}
-- **Paleta Principal:** \`${theme.colors.join("` • `")}\`
-- **Hierarquia Clara:** Uma ação principal em destaque por vez, com feedback imediato e legível.
-
-${uxRules}`;
-      } else if (currentMdMode === "GEMINI.md" || currentMdMode === "CLAUDE.md") {
-        out = `# ${currentMdMode} — ${title}
-
-## Arquitetura Baseada em Fluxograma
-1. Siga estritamente a ordem lógica dos blocos abaixo sem inventar etapas fora do escopo.
-2. Entregue em um único arquivo \`index.html\` autocontido (HTML + Tailwind CSS + JS puro).
-3. Comente cada seção principal do JavaScript referenciando o bloco correspondente do fluxograma (\`// [BLOCO 1: VARIÁVEL]\`, \`// [BLOCO 2: SAÍDA]\`, \`// [BLOCO 3: LAÇO ENQUANTO]\`, \`// [BLOCO 4: DECISÃO SE/SENÃO]\`).
-
-## Fluxograma Lógico
-${stepsText}
-
-${uxRules}`;
-      } else {
-        out = `Crie uma aplicação web interativa e bem acabada para o projeto **"${title}"** em um único arquivo \`index.html\` (HTML, Tailwind CSS e JS puro), seguindo exatamente meu fluxograma e meu guia de design:
-
-### 1. FLUXOGRAMA LÓGICO
-${stepsText}
-
-### 2. TEMA VISUAL (${theme.name}) E UX
-- ${theme.desc}
-- Paleta base: ${theme.colors.join(", ")}.
-- Evite barras de rolagem desnecessárias.
-- Oculte as setinhas nativas de \`input[type="number"]\`. No Computador (>1024px) e Celular (<768px) deixe o campo limpo; no iPad/Tablet (768px–1024px) exiba botões \`-\` e \`+\` de \`48x48px\` confortáveis para o toque do dedo.
-- Comente o código JavaScript apontando cada bloco do fluxograma.`;
-      }
-
-      document.getElementById("mdResultArea").value = out;
-    }
-
-    function copyGeneratedMd() {
-      const area = document.getElementById("mdResultArea");
-      area.focus();
-      area.select();
-      try { document.execCommand("copy"); } catch (e) {}
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(area.value).catch(() => {});
-      }
-      const btn = document.getElementById("btnCopyMd");
-      const msg = document.getElementById("copyFeedbackMsg");
-      btn.textContent = "✅ Copiado!";
-      msg.textContent = `${currentMdMode} copiado!`;
-      setTimeout(() => {
-        btn.textContent = "📋 Copiar .MD";
-        msg.textContent = "";
-      }, 2000);
-    }
-
-    function downloadGeneratedMd() {
-      const content = document.getElementById("mdResultArea").value;
-      const filename = (currentMdMode === "COMBO") ? "PROMPT-PROJETO.md" : currentMdMode;
-      const blob = new Blob([content], { type: "text/markdown;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function shortText(str, max) {
-      if (!str) return "";
-      return str.length > max ? str.slice(0, max - 1) + "…" : str;
-    }
-
-    function esc(str) {
-      if (!str) return "";
-      return String(str).replace(/[<>&'"]/g, c => ({
-        "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
-      }[c]));
-    }
-
-    // Boot inicial
-    renderExamplesBar();
-    renderThemesGrid();
-    renderAll();
-    window.addEventListener("resize", () => { fitCanvasToView(); });
-    setTimeout(fitCanvasToView, 40);
-  </script>
+renderGallery();
+renderFormas();
+loadPreset("quente_frio", false);
+window._picked = false;
+goStep(1);
+setTimeout(() => startTour(false), 400);
+</script>
 </body>
 </html>

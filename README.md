@@ -2,25 +2,16 @@
 
 Ferramenta visual interativa (inspirada no **Flowgorithm** e em quadros modernos como **FigJam / Excalidraw**) criada para aulas dinâmicas de lógica e engenharia de contexto com Inteligência Artificial.
 
+🌐 **Acesse online:** https://guilhermecorrea77.github.io/flow2ai/
+
 ## ✨ Recursos Principais
 
-- **8 Exemplos Prontos Visíveis:**
-  1. 🔥 Jogo Quente ou Frio (1 a 100)
-  2. 🛒 Calculadora de Cupom VIP e Frete Grátis
-  3. 🤖 Central de Triagem de Chamados com IA
-  4. 🧠 Quiz de Estudos com Pontuação
-  5. 💰 Simulador de Empréstimo (Regra dos 30%)
-  6. 🔐 Validador de Login com Limite de 3 Tentativas
-  7. 🍅 Temporizador Pomodoro com Ciclos
-  8. 💧 Rastreador Diário de Meta de Água
-- **Canvas Acessível Sem Barras de Rolagem:**
-  - Ferramentas **`↖ Selecionar (V)`** e **`✋ Mãozinha (H)`** (ou tecla `Espaço` para arrastar).
-  - **Lupa integrada ao Canvas** (`🔍−`, `%`, `🔍+` e `⊡ Ajustar` na tecla `F`, além de zoom na rodinha do mouse).
-  - **Editor de Bloco Contextual:** abre apenas ao clicar em um bloco do fluxograma.
-- **8 Temas Visuais + Gerador Automático de `.MD`:**
-  - Exporta em tempo real `DESIGN.md`, `GEMINI.md`, `CLAUDE.md` ou um Prompt Completo pronto para copiar.
-- **Laboratório Prático de UX (PC / iPad / Celular):**
-  - Demonstração interativa da remoção de setas nativas de `<input type="number">` e adição de botões táteis de `48x48px` para iPad/Tablet.
+- **Jornada em 3 Etapas:**
+  1. **Escolha um problema:** Galeria com 8 exemplos prontos (e opção de começar do zero).
+  2. **Entenda e ajuste:** Canvas com ferramentas Selecionar (`V`), Mover (`H` ou `Espaço`), zoom (`F` para ajustar) e simulação passo a passo com variáveis reais de cada exemplo e destaque exclusivo do caminho percorrido.
+  3. **Leve para a IA:** Escolha entre 8 temas com prévia visual e copie o texto pronto (`Tudo junto`, `GEMINI.md`, `CLAUDE.md` ou `DESIGN.md`).
+- **Editor Lateral sem Cobrir o Desenho:** Clique em qualquer bloco para editar no painel à direita sem tapar o fluxograma.
+- **Guia "Por que isso importa?":** Explica por que criar arquivos `.md`, traduz as 5 formas com metáforas e inclui teste interativo de ergonomia para PC, iPad (`48x48px`) e celular.
 
 ## 📂 Estrutura de Arquivos
 
