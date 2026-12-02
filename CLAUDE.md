@@ -8,17 +8,18 @@ Ao gerar ou alterar qualquer código neste projeto:
 3. Comente cada bloco principal do JavaScript referenciando o bloco do fluxograma correspondente (`// [BLOCO 1: VARIÁVEL]`, `// [BLOCO 2: SAÍDA]`, `// [BLOCO 3: LAÇO ENQUANTO]`, `// [BLOCO 4: DECISÃO SE/SENÃO]`).
 
 ## 2. Fluxograma Padrão: Jogo "Quente ou Frio" (Adivinhe de 1 a 100)
-1. **[VARIÁVEL / PROCESSO]** `secreto = aleatorio(100) + 1` (Sorteia número inteiro entre 1 e 100).
-2. **[SAÍDA]** `Mostrar "Adivinhe o número de 1 a 100"` (Convite inicial na tela).
-3. **[LAÇO / ENQUANTO]** Enquanto `palpite != secreto`:
-   - **[ENTRADA]** `Ler palpite` digitado pelo jogador.
-   - **[VARIÁVEL / PROCESSO]** `diferenca = distancia(secreto, palpite)` (Calcula o quão perto o palpite está do número secreto).
-   - **[DECISÃO / SE]** Avaliar a `diferenca`:
-     - **Se `diferenca <= 5` (Verdadeiro):** `Mostrar "🔥 Muito Quente!"`
-     - **Senão, se `diferenca <= 15`:** `Mostrar "☀️ Quente!"`
-     - **Senão, se `diferenca <= 30`:** `Mostrar "❄️ Frio!"`
-     - **Senão (`diferenca > 30`):** `Mostrar "🥶 Muito Frio!"`
-4. **[SAÍDA FINAL]** Quando `palpite == secreto`, `Mostrar "🎉 Você Acertou!"` e o total de tentativas.
+1. **[VARIÁVEL]** `secreto = aleatorio(1, 100), tentativas = 0, palpite = 0` — *Sorteia o número secreto (1 a 100) e prepara os controles iniciais.*
+2. **[SAÍDA]** `Mostrar "Adivinhe o número de 1 a 100"` — *Convite inicial na tela.*
+3. **[LAÇO ENQUANTO]** `palpite != secreto` *(na web: repetido a cada envio de palpite)* — *Enquanto não acertar, o jogo continua recebendo palpites.*
+   - ↳ **[ENTRADA]** `Ler palpite` *(validando entre 1 e 100)* e somar `tentativas = tentativas + 1` — *Lê o número do jogador e conta a tentativa.*
+   - ↳ **[VARIÁVEL]** `diferenca = distancia(secreto, palpite)` — *Calcula o quão perto o palpite está (`Math.abs`).*
+   - ↳ **[DECISÃO SE / SENÃO SE / SENÃO]** — *Dá a dica de temperatura sem disparar dica falsa quando o jogador acerta:*
+     - **Se `diferenca == 0`:** encerra o laço e vai para o Passo 7.
+     - **Senão se `diferenca <= 5`:** `Mostrar "🔥 Muito Quente!"`
+     - **Senão se `diferenca <= 15`:** `Mostrar "☀️ Quente!"`
+     - **Senão se `diferenca <= 30`:** `Mostrar "❄️ Frio!"`
+     - **Senão:** `Mostrar "🥶 Muito Frio!"`
+4. **[SAÍDA]** `Mostrar "🎉 Você Acertou!"` e o total de tentativas — *Tela de vitória (com botão de jogar novamente reiniciando o Passo 1).*
 
 ## 3. Diretrizes de Interface (`DESIGN.md`)
 - Ocultar sempre as setas nativas pequenas do `input[type="number"]`.

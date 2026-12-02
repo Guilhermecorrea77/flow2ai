@@ -48,18 +48,25 @@ No [Estúdio Flow2AI](file:///C:/Users/guill/.gemini/antigravity/brain/c3af8c4f-
 
 ```mermaid
 flowchart TD
-    Inicio(["Início"]) --> Var1["secreto = aleatorio(100) + 1"]
-    Var1 --> Saida1[/"Mostrar 'Adivinhe de 1 a 100'"/]
+    Inicio(["Início"]) --> Var1["secreto = aleatorio(1, 100)<br/>tentativas = 0, palpite = 0"]
+    Var1 --> Saida1[/"Mostrar 'Adivinhe o número de 1 a 100'"/]
     Saida1 --> Laco{{"palpite != secreto"}}
-    Laco -- "Verdadeiro" --> Entrada[/"Ler palpite"/]
+    Laco -- "Sim" --> Entrada[/"Ler palpite (1 a 100)<br/>tentativas = tentativas + 1"/]
     Entrada --> Calc["diferenca = distancia(secreto, palpite)"]
-    Calc --> Decisao{"diferenca <= 15"}
-    Decisao -- "Verdadeiro" --> Quente[/"🔥 Muito Quente (<=5) ou ☀️ Quente (<=15)"/]
-    Decisao -- "Falso" --> Frio[/"❄️ Frio (<=30) ou 🥶 Muito Frio (>30)"/]
-    Quente --> Conector(( ))
-    Frio --> Conector
-    Conector --> Laco
-    Laco -- "Falso (Acertou!)" --> Vitoria[/"Mostrar '🎉 Você Acertou!'"/]
+    Calc --> D0{"diferenca == 0"}
+    D0 -- "Sim" --> Vitoria[/"Mostrar '🎉 Você Acertou!' e tentativas"/]
+    D0 -- "Não" --> D1{"diferenca <= 5"}
+    D1 -- "Sim" --> T1[/"🔥 Muito Quente!"/]
+    D1 -- "Não" --> D2{"diferenca <= 15"}
+    D2 -- "Sim" --> T2[/"☀️ Quente!"/]
+    D2 -- "Não" --> D3{"diferenca <= 30"}
+    D3 -- "Sim" --> T3[/"❄️ Frio!"/]
+    D3 -- "Não" --> T4[/"🥶 Muito Frio!"/]
+    T1 --> Laco
+    T2 --> Laco
+    T3 --> Laco
+    T4 --> Laco
+    Laco -- "Não" --> Vitoria
     Vitoria --> Fim(["Fim"])
 ```
 

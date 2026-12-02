@@ -278,6 +278,7 @@
             <form id="simInputBox" class="hidden pop rounded-xl border-2 border-indigo-400 bg-indigo-50 p-3 space-y-2" onsubmit="event.preventDefault(); simSubmit();">
               <p class="text-sm font-bold text-indigo-900">🎤 O programa está perguntando:</p>
               <div id="simInputFields" class="space-y-2"></div>
+              <p id="simInputErr" class="hidden text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5" role="alert"></p>
               <button type="submit" class="w-full h-11 rounded-lg bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700">Responder</button>
             </form>
 
@@ -311,7 +312,7 @@
           </div>
 
           <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-3">
-            <div>
+            <div id="edMainWrap">
               <label for="edText" class="block text-sm font-bold text-slate-800 mb-1">O que este bloco faz</label>
               <textarea id="edText" rows="2" oninput="edSave()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono resize-none focus:outline-none focus:border-blue-600"></textarea>
             </div>
@@ -327,6 +328,8 @@
               </div>
               <p class="text-xs text-slate-500">Dica: comece com <code>Mostrar</code> para exibir uma mensagem; senão o bloco vira um cálculo.</p>
             </div>
+
+            <div id="edCasesWrap" class="hidden space-y-2"></div>
 
             <label id="edLoopWrap" class="flex items-start gap-2 text-sm text-slate-800 cursor-pointer p-2.5 rounded-lg border border-slate-200">
               <input id="edLoop" type="checkbox" onchange="edSave()" class="mt-0.5 w-4 h-4" />
@@ -530,30 +533,45 @@ const PRESETS = {
     watch: [["secreto","Número secreto"],["palpite","Palpite"],["diferenca","Distância"],["tentativas","Tentativas"]],
     nodes: [
       // [BLOCO 1: VARIÁVEL]
-      { type: "assign", text: "secreto = aleatorio(100) + 1", note: "Sorteia um número secreto entre 1 e 100",
-        run: v => { v.secreto = 42; v.tentativas = 0; return "Sorteou o número secreto. Nesta simulação ele é 42."; } },
+      { type: "assign", text: "secreto = aleatorio(1, 100), tentativas = 0, palpite = 0",
+        note: "Sorteia o número secreto (1 a 100) e prepara os controles iniciais.",
+        run: v => { v.secreto = 42; v.tentativas = 0; v.palpite = 0; return "Sorteou secreto = 42 (para simular), zerou tentativas e iniciou palpite = 0."; } },
       // [BLOCO 2: SAÍDA]
-      { type: "output", text: 'Mostrar "Adivinhe o número de 1 a 100"', note: "Convite inicial na tela",
+      { type: "output", text: 'Mostrar "Adivinhe o número de 1 a 100"',
+        note: "Convite inicial na tela.",
         run: () => 'Mostrou na tela: "Adivinhe o número de 1 a 100".' },
       // [BLOCO 3: LAÇO ENQUANTO]
-      { type: "while", text: "palpite != secreto", note: "Enquanto não acertar, o jogo continua",
-        cond: v => v.palpite === undefined || v.palpite !== v.secreto,
-        say: (v, ok) => ok ? (v.palpite === undefined ? "Ainda não houve palpite, então entra na repetição." : `${v.palpite} é diferente de ${v.secreto}? Sim → repete.`) : `${v.palpite} é o número secreto! Sai da repetição.` },
-      { type: "input", text: "Ler palpite", inLoop: true, note: "Lê o número digitado pelo jogador",
-        ask: [{ key: "palpite", label: "Seu palpite (1 a 100)", kind: "number", def: 45, auto: [80, 60, 45, 40, 42] }],
-        run: v => { v.tentativas++; return `Leu o palpite: ${v.palpite}.`; } },
-      { type: "assign", text: "diferenca = distancia(secreto, palpite)", inLoop: true, note: "Calcula o quão perto o palpite está",
+      { type: "while", text: "palpite != secreto",
+        note: "Enquanto não acertar, o jogo continua recebendo palpites (na web: repetido a cada envio de palpite).",
+        cond: v => v.palpite !== v.secreto,
+        say: (v, ok) => ok ? `${v.palpite} é diferente de ${v.secreto}? Sim → pede um palpite.` : `${v.palpite} é igual a ${v.secreto}! Encerra o laço.` },
+      { type: "input", text: "Ler palpite (1 a 100) e somar tentativas = tentativas + 1", inLoop: true,
+        note: "Lê o número do jogador, valida entre 1 e 100 e conta a tentativa.",
+        ask: [{ key: "palpite", label: "Seu palpite (1 a 100)", kind: "number", def: 45, auto: [80, 60, 45, 40, 42],
+                validate: val => (!Number.isInteger(val) || val < 1 || val > 100) ? "Digite um número inteiro entre 1 e 100." : null }],
+        run: v => { v.tentativas++; return `Leu palpite válido (${v.palpite}) e somou tentativa ${v.tentativas}.`; } },
+      { type: "assign", text: "diferenca = distancia(secreto, palpite)", inLoop: true,
+        note: "Calcula o quão perto o palpite está (Math.abs).",
         run: v => { v.diferenca = Math.abs(v.secreto - v.palpite); return `Calculou a distância: |${v.secreto} − ${v.palpite}| = ${v.diferenca}.`; } },
-      // [BLOCO 4: DECISÃO SE/SENÃO]
-      { type: "if", text: "diferenca <= 15", inLoop: true, note: "Dá a dica de temperatura",
-        trueText: 'Mostrar "🔥 Muito Quente!" (≤5) ou "☀️ Quente!"', falseText: 'Mostrar "❄️ Frio!" (≤30) ou "🥶 Muito Frio!"',
-        cond: v => v.diferenca <= 15,
-        say: (v, ok) => {
-          if (v.diferenca === 0) return "Distância 0 é ≤ 15? Sim → 🎯 Acertou em cheio!";
-          const t = ok ? (v.diferenca <= 5 ? "🔥 Muito Quente!" : "☀️ Quente!") : (v.diferenca <= 30 ? "❄️ Frio!" : "🥶 Muito Frio!");
-          return `Distância ${v.diferenca} é ≤ 15? ${ok ? "Sim" : "Não"} → mostrou ${t}`;
+      // [BLOCO 4: DECISÃO SE / SENÃO SE / SENÃO]
+      { type: "if", text: "diferenca == 0", inLoop: true,
+        note: "Dá a dica de temperatura sem disparar dica falsa quando o jogador acerta.",
+        cases: [
+          { cond: "diferenca == 0",  action: "Encerrar laço (ir para Vitória)", test: v => v.diferenca === 0, breakLoop: true },
+          { cond: "diferenca <= 5",  action: 'Mostrar "🔥 Muito Quente!"',      test: v => v.diferenca <= 5 },
+          { cond: "diferenca <= 15", action: 'Mostrar "☀️ Quente!"',            test: v => v.diferenca <= 15 },
+          { cond: "diferenca <= 30", action: 'Mostrar "❄️ Frio!"',              test: v => v.diferenca <= 30 }
+        ],
+        elseText: 'Mostrar "🥶 Muito Frio!"',
+        sayCase: (v, idx) => {
+          if (idx === 0) return "diferenca == 0? Sim → encerrou o laço sem dar dica falsa e foi para a vitória!";
+          if (idx === 1) return `diferenca (${v.diferenca}) <= 5? Sim → mostrou "🔥 Muito Quente!".`;
+          if (idx === 2) return `diferenca (${v.diferenca}) <= 15? Sim → mostrou "☀️ Quente!".`;
+          if (idx === 3) return `diferenca (${v.diferenca}) <= 30? Sim → mostrou "❄️ Frio!".`;
+          return `diferenca (${v.diferenca}) > 30 → mostrou "🥶 Muito Frio!".`;
         } },
-      { type: "output", text: 'Mostrar "🎉 Você Acertou!" e as tentativas', note: "Tela de vitória",
+      { type: "output", text: 'Mostrar "🎉 Você Acertou!" e o total de tentativas',
+        note: "Tela de vitória (com botão de jogar novamente reiniciando o Passo 1).",
         run: v => `Mostrou: "🎉 Você Acertou!" em ${v.tentativas} tentativa(s).` }
     ]
   },
@@ -564,8 +582,9 @@ const PRESETS = {
     desc: "Calcula desconto para clientes VIP e frete grátis acima de R$ 150.",
     watch: [["valorCompra","Valor da compra",brl],["clienteVIP","Cliente VIP?",x => x === undefined ? undefined : (x ? "Sim" : "Não")],["desconto","Desconto",brl],["subtotal","Total",brl]],
     nodes: [
-      { type: "input", text: "Ler valorCompra, clienteVIP", note: "Valor do carrinho e se o cliente é VIP",
-        ask: [{ key: "valorCompra", label: "Valor da compra (R$)", kind: "number", def: 160, auto: [160] },
+      { type: "input", text: "Ler valorCompra, clienteVIP", note: "Valor do carrinho (> 0) e se o cliente é VIP",
+        ask: [{ key: "valorCompra", label: "Valor da compra (R$)", kind: "number", def: 160, auto: [160],
+                validate: val => (!Number.isFinite(val) || val <= 0) ? "Informe um valor maior que R$ 0." : null },
               { key: "clienteVIP", label: "É cliente VIP?", kind: "yesno", def: true, auto: [true] }],
         run: v => `Leu: compra de ${brl(v.valorCompra)}, cliente VIP: ${v.clienteVIP ? "sim" : "não"}.` },
       { type: "if", text: "clienteVIP == Verdadeiro", note: "VIP ganha 15% de desconto",
@@ -591,8 +610,9 @@ const PRESETS = {
     desc: "Lê a mensagem do cliente e separa os casos urgentes da fila normal.",
     watch: [["relato","Mensagem"],["urgencia","Urgência"]],
     nodes: [
-      { type: "input", text: "Ler relatoCliente", note: "O cliente descreve o problema",
-        ask: [{ key: "relato", label: "Mensagem do cliente", kind: "text", def: "O sistema caiu e não consigo vender!", auto: ["O sistema caiu e não consigo vender!"] }],
+      { type: "input", text: "Ler relatoCliente", note: "O cliente descreve o problema (texto obrigatório)",
+        ask: [{ key: "relato", label: "Mensagem do cliente", kind: "text", def: "O sistema caiu e não consigo vender!", auto: ["O sistema caiu e não consigo vender!"],
+                validate: val => !String(val || "").trim() ? "Escreva a mensagem do cliente." : null }],
         run: v => `Leu a mensagem: "${v.relato}".` },
       { type: "assign", text: "urgencia = classificarComIA(relato)", note: "A IA avalia o tom e o risco",
         run: v => { v.urgencia = /caiu|urgente|parad|não consigo|nao consigo|erro|fora do ar/i.test(v.relato) ? "ALTA" : "NORMAL";
@@ -602,7 +622,9 @@ const PRESETS = {
         cond: v => v.urgencia === "ALTA",
         say: (v, ok) => `A urgência é ALTA? ${ok ? "Sim → 🚨 prioridade crítica." : "Não → fila normal."}` },
       { type: "output", text: "Mostrar etiqueta e resposta sugerida", note: "Rascunho pronto para revisar",
-        run: v => `Mostrou a etiqueta ${v.urgencia} e um rascunho de resposta.` }
+        run: v => v.urgencia === "ALTA"
+          ? 'Mostrou ALTA e sugeriu: "Sentimos pelo ocorrido, já acionamos o suporte prioritário."'
+          : 'Mostrou NORMAL e sugeriu: "Recebemos sua mensagem e responderemos em breve."' }
     ]
   },
 
@@ -612,15 +634,15 @@ const PRESETS = {
     desc: "Três perguntas, pontos por acerto e explicação quando erra.",
     watch: [["pontos","Pontos"],["pergunta","Pergunta atual",x => x === undefined ? undefined : `${Math.min(x + 1, 3)} de 3`],["resposta","Última resposta"]],
     nodes: [
-      { type: "assign", text: "pontos = 0", note: "Placar começa zerado",
+      { type: "assign", text: "pontos = 0, pergunta = 0", note: "Placar começa zerado na pergunta 1",
         run: v => { v.pontos = 0; v.pergunta = 0; return "Zerou o placar e começou na pergunta 1."; } },
-      { type: "while", text: "restamPerguntas", note: "Percorre todas as perguntas",
+      { type: "while", text: "pergunta < totalPerguntas", note: "Percorre todas as perguntas",
         cond: v => v.pergunta < QUIZ.length,
-        say: (v, ok) => ok ? `Ainda há perguntas? Sim (pergunta ${v.pergunta + 1} de 3).` : "Ainda há perguntas? Não → sai da repetição." },
+        say: (v, ok) => ok ? `Ainda há perguntas (${v.pergunta + 1} de 3)? Sim → pergunta.` : "Respondeu todas → sai da repetição." },
       { type: "input", text: "Ler alternativaEscolhida", inLoop: true, note: "O jogador escolhe uma opção",
         ask: [{ key: "resposta", label: v => QUIZ[v.pergunta].q, kind: "choice", options: v => QUIZ[v.pergunta].opts, def: "A", auto: ["A", "C", "A"] }],
         run: v => `Leu a resposta: ${v.resposta}.` },
-      { type: "if", text: "alternativa == correta", inLoop: true, note: "Pontua ou explica",
+      { type: "if", text: "alternativa == correta", inLoop: true, note: "Pontua ou explica e avança",
         trueText: "pontos = pontos + 10", falseText: "Mostrar explicação",
         cond: v => v.resposta === QUIZ[v.pergunta].ok,
         effect: (v, ok) => { v._why = QUIZ[v.pergunta].why; if (ok) v.pontos += 10; v.pergunta++; },
@@ -636,9 +658,11 @@ const PRESETS = {
     desc: "Aprova a parcela só se ela couber em até 30% da renda.",
     watch: [["renda","Renda mensal",brl],["parcela","Parcela",brl],["limite","Limite (30%)",brl]],
     nodes: [
-      { type: "input", text: "Ler rendaMensal, valorParcela", note: "Renda e parcela desejada",
-        ask: [{ key: "renda", label: "Renda mensal (R$)", kind: "number", def: 3000, auto: [3000] },
-              { key: "parcela", label: "Parcela desejada (R$)", kind: "number", def: 800, auto: [800] }],
+      { type: "input", text: "Ler rendaMensal, valorParcela", note: "Renda (> 0) e parcela desejada (> 0)",
+        ask: [{ key: "renda", label: "Renda mensal (R$)", kind: "number", def: 3000, auto: [3000],
+                validate: val => (!Number.isFinite(val) || val <= 0) ? "A renda mensal precisa ser maior que zero." : null },
+              { key: "parcela", label: "Parcela desejada (R$)", kind: "number", def: 800, auto: [800],
+                validate: val => (!Number.isFinite(val) || val <= 0) ? "A parcela precisa ser maior que zero." : null }],
         run: v => `Leu: renda ${brl(v.renda)}, parcela ${brl(v.parcela)}.` },
       { type: "assign", text: "limite = rendaMensal × 0,30", note: "Teto saudável de 30%",
         run: v => { v.limite = +(v.renda * 0.3).toFixed(2); return `Calculou o limite: 30% de ${brl(v.renda)} = ${brl(v.limite)}.`; } },
@@ -655,45 +679,50 @@ const PRESETS = {
     icon: "🔐", name: "Login Seguro", level: "Médio", theme: "neobrutal",
     title: "Login com Limite de 3 Tentativas",
     desc: "Pede a senha e bloqueia depois de 3 erros. (A senha certa é flow2ai.)",
-    watch: [["erros","Erros"],["senha","Senha digitada",x => x === undefined ? undefined : "•".repeat(String(x).length)],["autenticado","Entrou?",x => x === undefined ? undefined : (x ? "Sim" : "Não")]],
+    watch: [["erros","Erros"],["senha","Senha digitada",x => x === undefined ? undefined : "•".repeat(String(x).length)],["entrou","Entrou?",x => x === undefined ? undefined : (x ? "Sim" : "Não")]],
     nodes: [
-      { type: "assign", text: "erros = 0", note: "Zera o contador de erros",
-        run: v => { v.erros = 0; v.autenticado = false; return "Zerou o contador de erros."; } },
-      { type: "while", text: "erros < 3 E não entrou", note: "Deixa tentar até 3 vezes",
-        cond: v => v.erros < 3 && !v.autenticado,
-        say: (v, ok) => ok ? `Erros (${v.erros}) < 3 e ainda não entrou? Sim → pede a senha.` : (v.autenticado ? "Já entrou → sai da repetição." : "Chegou a 3 erros → sai da repetição.") },
+      { type: "assign", text: "erros = 0, entrou = Falso", note: "Zera o contador de erros e marca como não autenticado",
+        run: v => { v.erros = 0; v.entrou = false; return "Iniciou erros = 0 e entrou = Falso."; } },
+      { type: "while", text: "erros < 3 E entrou == Falso", note: "Deixa tentar até 3 vezes",
+        cond: v => v.erros < 3 && !v.entrou,
+        say: (v, ok) => ok ? `Erros (${v.erros}) < 3 e entrou == Falso? Sim → pede a senha.` : (v.entrou ? "entrou == Verdadeiro → sai da repetição." : "Chegou a 3 erros → sai da repetição.") },
       { type: "input", text: "Ler senhaDigitada", inLoop: true, note: "Campo de senha",
-        ask: [{ key: "senha", label: "Digite a senha (a certa é flow2ai)", kind: "text", def: "1234", auto: ["1234", "flow2ai"] }],
+        ask: [{ key: "senha", label: "Digite a senha (a certa é flow2ai)", kind: "text", def: "1234", auto: ["1234", "flow2ai"],
+                validate: val => !String(val || "").length ? "Digite a senha." : null }],
         run: () => "Leu a senha digitada." },
       { type: "if", text: "senhaDigitada == senhaCorreta", inLoop: true, note: "Confere a senha",
-        trueText: "Liberar o painel", falseText: "erros = erros + 1",
+        trueText: "entrou = Verdadeiro", falseText: "erros = erros + 1",
         cond: v => v.senha === "flow2ai",
-        effect: (v, ok) => { if (ok) v.autenticado = true; else v.erros++; },
-        say: (v, ok) => ok ? "A senha confere? Sim → liberou o painel." : `A senha confere? Não → erros agora é ${v.erros}.` },
+        effect: (v, ok) => { if (ok) v.entrou = true; else v.erros++; },
+        say: (v, ok) => ok ? "A senha confere? Sim → marcou entrou = Verdadeiro." : `A senha confere? Não → erros agora é ${v.erros}.` },
       { type: "output", text: "Mostrar boas-vindas ou conta bloqueada", note: "Resultado do acesso",
-        run: v => v.autenticado ? 'Mostrou: "Bem-vindo! 👋"' : 'Mostrou: "Conta bloqueada 🔒"' }
+        run: v => v.entrou ? 'Mostrou: "Bem-vindo! 👋"' : 'Mostrou: "Conta bloqueada 🔒"' }
     ]
   },
 
   pomodoro: {
     icon: "🍅", name: "Pomodoro", level: "Médio", theme: "flowgorithm",
     title: "Temporizador Pomodoro",
-    desc: "Conta o tempo de foco e escolhe pausa curta ou longa.",
+    desc: "Conta o tempo de foco, soma o ciclo e escolhe pausa curta ou longa.",
     watch: [["tarefa","Tarefa"],["minutos","Minutos restantes"],["ciclos","Ciclos feitos"]],
     nodes: [
-      { type: "input", text: "Ler tarefa e ciclosCompletos", note: "O que vai estudar e quantos ciclos já fez",
-        ask: [{ key: "tarefa", label: "O que vai estudar?", kind: "text", def: "Lógica", auto: ["Lógica"] },
-              { key: "ciclos", label: "Ciclos já feitos hoje", kind: "number", def: 4, auto: [4] }],
-        run: v => { v.minutos = 3; return `Leu a tarefa "${v.tarefa}". (Simulação rápida: 3 minutos de foco.)`; } },
+      { type: "input", text: "Ler tarefa, ciclosFeitos", note: "O que vai estudar e quantos ciclos já completou antes",
+        ask: [{ key: "tarefa", label: "O que vai estudar?", kind: "text", def: "Lógica", auto: ["Lógica"],
+                validate: val => !String(val || "").trim() ? "Digite a tarefa." : null },
+              { key: "ciclos", label: "Ciclos já feitos hoje (0 ou mais)", kind: "number", def: 3, auto: [3],
+                validate: val => (!Number.isInteger(val) || val < 0) ? "Informe um número inteiro a partir de 0." : null }],
+        run: v => { v.minutos = 3; return `Leu "${v.tarefa}" (${v.ciclos} ciclos feitos). Simulação rápida: 3 min de foco.`; } },
       { type: "while", text: "minutosRestantes > 0", note: "Relógio regressivo",
         cond: v => v.minutos > 0,
         say: (v, ok) => ok ? `Faltam ${v.minutos} min. É maior que 0? Sim → continua.` : "Chegou a 0 → acabou o foco." },
       { type: "assign", text: "minutosRestantes = minutosRestantes - 1", inLoop: true, note: "Atualiza o relógio",
         run: v => { v.minutos--; return `Passou 1 minuto. Restam ${v.minutos}.`; } },
-      { type: "if", text: "ciclosCompletos == 4", note: "Pausa maior a cada 4 ciclos",
+      { type: "assign", text: "ciclosFeitos = ciclosFeitos + 1", note: "Conta o ciclo que acabou de terminar",
+        run: v => { v.ciclos++; return `Ciclo concluído! Total hoje: ${v.ciclos}.`; } },
+      { type: "if", text: "ciclosFeitos % 4 == 0", note: "A cada 4 ciclos, pausa longa",
         trueText: 'Mostrar "☕ Pausa longa (15 min)"', falseText: 'Mostrar "🧘 Pausa curta (5 min)"',
-        cond: v => Number(v.ciclos) === 4,
-        say: (v, ok) => `Já são 4 ciclos? ${ok ? "Sim → pausa longa de 15 min." : "Não → pausa curta de 5 min."}` },
+        cond: v => v.ciclos % 4 === 0,
+        say: (v, ok) => `${v.ciclos} é múltiplo de 4? ${ok ? "Sim → pausa longa de 15 min." : "Não → pausa curta de 5 min."}` },
       { type: "output", text: "Mostrar alerta sonoro e visual", note: "Avisa o fim do ciclo",
         run: () => "Tocou o alarme e mostrou o aviso. 🔔" }
     ]
@@ -705,16 +734,18 @@ const PRESETS = {
     desc: "Calcula sua meta de água pelo peso e acompanha cada copo.",
     watch: [["peso","Peso (kg)"],["meta","Meta (ml)"],["consumido","Bebido (ml)"]],
     nodes: [
-      { type: "input", text: "Ler pesoKg", note: "Personaliza a meta",
-        ask: [{ key: "peso", label: "Seu peso (kg)", kind: "number", def: 60, auto: [60] }],
+      { type: "input", text: "Ler pesoKg", note: "Personaliza a meta (> 0)",
+        ask: [{ key: "peso", label: "Seu peso (kg)", kind: "number", def: 60, auto: [60],
+                validate: val => (!Number.isFinite(val) || val <= 0) ? "Informe um peso maior que 0." : null }],
         run: v => `Leu o peso: ${v.peso} kg.` },
-      { type: "assign", text: "meta = pesoKg × 35 ml", note: "35 ml por quilo",
-        run: v => { v.meta = v.peso * 35; v.consumido = 0; return `Calculou a meta: ${v.peso} × 35 = ${v.meta} ml.`; } },
+      { type: "assign", text: "meta = pesoKg × 35 ml, consumido = 0", note: "35 ml por quilo",
+        run: v => { v.meta = Math.round(v.peso * 35); v.consumido = 0; return `Calculou a meta: ${v.peso} × 35 = ${v.meta} ml.`; } },
       { type: "while", text: "consumido < meta", note: "Acompanha o dia",
         cond: v => v.consumido < v.meta,
         say: (v, ok) => ok ? `Bebeu ${v.consumido} de ${v.meta} ml. Falta? Sim → registra mais.` : "Bateu a meta → sai da repetição." },
-      { type: "input", text: "Ler copo e somar ao consumido", inLoop: true, note: "Cada copo bebido",
-        ask: [{ key: "copo", label: "Quanto bebeu agora? (ml)", kind: "number", def: 700, auto: [700, 700, 700] }],
+      { type: "input", text: "Ler copo (> 0) e somar ao consumido", inLoop: true, note: "Cada copo bebido",
+        ask: [{ key: "copo", label: "Quanto bebeu agora? (ml)", kind: "number", def: 700, auto: [700, 700, 700],
+                validate: val => (!Number.isFinite(val) || val <= 0) ? "Informe uma quantidade maior que 0 ml." : null }],
         run: v => { v.consumido += Number(v.copo); return `Somou ${v.copo} ml. Total: ${v.consumido} ml.`; } },
       { type: "output", text: 'Mostrar "Meta batida! 💧"', note: "Comemora 100%",
         run: v => `Mostrou: "Meta batida! 💧" (${v.consumido} ml).` }
@@ -766,7 +797,7 @@ let svgW = 600, svgH = 500;
 
 const sim = { pc: null, v: {}, log: [], active: -1, branch: null, waiting: false, timer: null, iters: {}, autoIdx: {}, done: false };
 
-function cloneNodes(list) { return list.map(n => Object.assign({}, n, { edited: false })); }
+function cloneNodes(list) { return list.map(n => Object.assign({}, n, { edited: false, cases: n.cases ? n.cases.map(c => Object.assign({}, c)) : undefined })); }
 
 // ============================================================================
 // ETAPAS
@@ -957,6 +988,66 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
   const n = nodes[i];
   const sw = (i === sel || i === sim.active) ? 2.6 : 1.6;
 
+  if (n.type === "if" && n.cases) {
+    const s = SHAPES.if;
+    const dw = 166, dh = 46, gapY = 24;
+    const bw = 200, rx = cx + dw / 2 + 56 + bw / 2, railX = rx + bw / 2 + 22;
+    const isAct = i === sim.active && sim.branch && typeof sim.branch === "object";
+    const mIdx = isAct ? sim.branch.matched : -1;
+    let curY = top;
+    const pieces = [];
+    const joinYs = [];
+
+    n.cases.forEach((c, k) => {
+      const mid = curY + dh / 2;
+      const cl = wrap(c.cond, 20), al = wrap(c.action, 25);
+      const ah = al.length > 1 ? 44 : 36;
+      const rowTested = isAct && (mIdx === "else" || k <= mIdx);
+      const rowMatched = isAct && mIdx === k;
+      const dCls = isAct ? (rowTested ? "branch-on" : "branch-off") : "";
+      const aCls = isAct ? (rowMatched ? "branch-on" : "branch-off") : "";
+      const aType = branchType(c.action);
+
+      pieces.push(`
+        <g class="${dCls}">
+          <polygon points="${cx},${curY} ${cx + dw / 2},${mid} ${cx},${curY + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>
+          ${textEl(cl, cx, mid, 12, 600)}
+        </g>
+        <g class="${aCls}">
+          ${arrow(cx + dw / 2, mid, rx - bw / 2 - 2, mid)}
+          ${pill(cx + dw / 2 + 28, mid - 13, "✓ Sim", true)}
+          ${shapeSvg(aType, rx, mid - ah / 2, al, 1.4, bw, ah)}
+          <line x1="${rx + bw / 2}" y1="${mid}" x2="${railX}" y2="${mid}" stroke="#334155" stroke-width="1.8"/>
+        </g>
+        <g class="${isAct && rowTested && !rowMatched ? "branch-on" : (isAct ? "branch-off" : "")}">
+          ${arrow(cx, curY + dh, cx, curY + dh + gapY - 2)}
+          ${pill(cx - 34, curY + dh + gapY / 2, "✗ Não", false)}
+        </g>
+      `);
+      joinYs.push(mid);
+      curY += dh + gapY;
+    });
+
+    const el = wrap(n.elseText || 'Mostrar "Padrão"', 26);
+    const eb = boxSize(el, 175, 220), eh = eb.h;
+    const elseCls = isAct ? (mIdx === "else" ? "branch-on" : "branch-off") : "";
+    const mergeY = curY + eh + 20;
+
+    pieces.push(`
+      <g class="${elseCls}">
+        ${shapeSvg(branchType(n.elseText), cx, curY, el, 1.4, eb.w, eh)}
+        ${arrow(cx, curY + eh, cx, mergeY - 7)}
+      </g>
+      <g class="${isAct && mIdx !== "else" ? "branch-on" : (isAct ? "branch-off" : "")}">
+        <polyline points="${railX},${joinYs[0]} ${railX},${mergeY} ${cx + 8},${mergeY}" fill="none" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>
+      </g>
+      <circle cx="${cx}" cy="${mergeY}" r="6" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
+    `);
+
+    ext(Math.min(cx - dw / 2, cx - eb.w / 2), railX + 10);
+    return { svg: `<g ${nodeAttrs(i, isAct ? " has-branch" : "")}>${pieces.join("")}</g>`, bottom: mergeY + 6 };
+  }
+
   if (n.type === "if") {
     const lines = wrap(n.text, 22), longest = Math.max(...lines.map(l => l.length));
     const dw = Math.max(170, Math.min(250, longest * 7.4 + 70)), dh = lines.length > 1 ? 70 : 60;
@@ -1102,8 +1193,25 @@ function openEditor(i) {
   document.getElementById("edText").value = n.text || "";
   document.getElementById("edNote").value = n.note || "";
   document.getElementById("edMetaphor").innerHTML = s.metaphor;
-  document.getElementById("edBranches").classList.toggle("hidden", n.type !== "if");
-  if (n.type === "if") {
+
+  const hasCases = n.type === "if" && Array.isArray(n.cases);
+  document.getElementById("edMainWrap").classList.toggle("hidden", hasCases);
+  document.getElementById("edBranches").classList.toggle("hidden", n.type !== "if" || hasCases);
+  const cw = document.getElementById("edCasesWrap");
+  cw.classList.toggle("hidden", !hasCases);
+  if (hasCases) {
+    cw.innerHTML = n.cases.map((c, idx) => `
+      <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5">
+        <label class="block text-xs font-bold text-rose-800">${idx === 0 ? "Se" : "Senão se"}</label>
+        <input type="text" value="${esc(c.cond)}" oninput="edCaseSave(${idx},'cond',this.value)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded font-mono" />
+        <label class="block text-xs font-bold text-emerald-800">Então faça:</label>
+        <input type="text" value="${esc(c.action)}" oninput="edCaseSave(${idx},'action',this.value)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-emerald-300 rounded font-mono" />
+      </div>`).join("") + `
+      <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50 space-y-1.5">
+        <label class="block text-xs font-bold text-slate-700">Senão (se nenhuma acima for verdade):</label>
+        <input type="text" value="${esc(n.elseText || "")}" oninput="edCaseSave(-1,'else',this.value)" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded font-mono" />
+      </div>`;
+  } else if (n.type === "if") {
     document.getElementById("edTrue").value = n.trueText || "";
     document.getElementById("edFalse").value = n.falseText || "";
   }
@@ -1111,7 +1219,7 @@ function openEditor(i) {
   document.getElementById("edLoopWrap").classList.toggle("hidden", !canLoop);
   document.getElementById("edLoop").checked = !!n.inLoop;
   renderFlow();
-  setTimeout(() => document.getElementById("edText").focus(), 40);
+  setTimeout(() => (hasCases ? cw.querySelector("input") : document.getElementById("edText"))?.focus(), 40);
 }
 function closeEditor() {
   sel = -1;
@@ -1124,8 +1232,15 @@ function edSave() {
   const n = nodes[sel]; if (!n) return;
   n.text = document.getElementById("edText").value;
   n.note = document.getElementById("edNote").value;
-  if (n.type === "if") { n.trueText = document.getElementById("edTrue").value; n.falseText = document.getElementById("edFalse").value; }
+  if (n.type === "if" && !n.cases) { n.trueText = document.getElementById("edTrue").value; n.falseText = document.getElementById("edFalse").value; }
   if (!document.getElementById("edLoopWrap").classList.contains("hidden")) n.inLoop = document.getElementById("edLoop").checked;
+  n.edited = true;
+  renderFlow();
+}
+function edCaseSave(idx, field, val) {
+  const n = nodes[sel]; if (!n || !n.cases) return;
+  if (idx === -1) n.elseText = val;
+  else n.cases[idx][field] = val;
   n.edited = true;
   renderFlow();
 }
@@ -1188,7 +1303,7 @@ function simStep(fromAuto) {
   if (sim.pc === null) { sim.pc = 0; say(-1, "O programa começou.", "🚪"); }
   if (sim.pc >= nodes.length) { finish(); return; }
 
-  const i = sim.pc, n = nodes[i], v = sim.v, generic = n.edited || (!n.run && !n.cond && !n.ask);
+  const i = sim.pc, n = nodes[i], v = sim.v, generic = n.edited || (!n.run && !n.cond && !n.ask && !n.cases);
   sim.active = i; sim.branch = null;
   setPill(`Passo ${sim.log.length}`, "bg-emerald-100 text-emerald-800");
 
@@ -1205,6 +1320,23 @@ function simStep(fromAuto) {
     askInput(i, generic);
     render();
     return;
+  } else if (n.type === "if" && n.cases) {
+    if (generic) {
+      sim.branch = { matched: 0 };
+      say(i, `Se "${n.cases[0].cond}" (simulação genérica) → ${n.cases[0].action}`, "🚦");
+      sim.pc = nextPc(i);
+    } else {
+      let matched = n.cases.findIndex(c => c.test(v));
+      if (matched === -1) matched = "else";
+      sim.branch = { matched };
+      say(i, n.sayCase(v, matched), "🚦");
+      const w = whileOf(i);
+      if (matched !== "else" && n.cases[matched].breakLoop && w >= 0) {
+        sim.pc = bodyEnd(w) + 1;
+      } else {
+        sim.pc = nextPc(i);
+      }
+    }
   } else if (n.type === "if") {
     const ok = generic ? true : !!n.cond(v);
     sim.branch = ok ? "T" : "F";
@@ -1245,6 +1377,7 @@ function askInput(i, generic) {
         ${isNum ? `<button type="button" class="touch-step" onclick="bump('${id}',1)" aria-label="Aumentar">+</button>` : ""}
       </div></div>`;
   }).join("");
+  document.getElementById("simInputErr").classList.add("hidden");
   document.getElementById("simInputBox").classList.remove("hidden");
   setTimeout(() => { const el = box.querySelector("input"); if (el && !sim.timer) { el.focus(); el.select && el.select(); } }, 30);
 }
@@ -1253,8 +1386,10 @@ function bump(id, d) { const el = document.getElementById(id); el.value = (Numbe
 function simSubmit(auto) {
   const w = sim.waiting; if (!w) return;
   const n = nodes[w.i], v = sim.v;
-  w.fields.forEach((f, k) => {
-    const id = "sf" + k;
+  const errEl = document.getElementById("simInputErr");
+  const pending = {};
+  for (let k = 0; k < w.fields.length; k++) {
+    const f = w.fields[k], id = "sf" + k;
     let val;
     if (auto && f.auto) {
       const key = w.i + ":" + k, idx = sim.autoIdx[key] || 0;
@@ -1262,8 +1397,14 @@ function simSubmit(auto) {
     } else if (f.kind === "yesno") val = document.querySelector(`input[name="${id}"]:checked`)?.value === "1";
     else if (f.kind === "choice") val = document.querySelector(`input[name="${id}"]:checked`)?.value;
     else { const raw = document.getElementById(id).value; val = f.kind === "number" ? Number(raw) : raw; }
-    v[f.key] = val;
-  });
+    if (!auto && f.validate) {
+      const err = f.validate(val);
+      if (err) { errEl.textContent = "⚠️ " + err; errEl.classList.remove("hidden"); document.getElementById(id)?.focus(); return; }
+    }
+    pending[f.key] = val;
+  }
+  errEl.classList.add("hidden");
+  Object.assign(v, pending);
   sim.waiting = false;
   document.getElementById("simInputBox").classList.add("hidden");
   const msg = w.generic ? `Leu: ${w.fields.map(f => f.key + " = " + v[f.key]).join(", ")}` : n.run(v);
@@ -1369,6 +1510,13 @@ function buildMd() {
   const t = THEMES[themeKey];
   const tag = { assign: "VARIÁVEL", input: "ENTRADA", output: "SAÍDA", while: "LAÇO ENQUANTO", if: "DECISÃO SE/SENÃO" };
   const steps = nodes.length ? nodes.map((n, i) => {
+    if (n.type === "if" && n.cases) {
+      let l = `${i + 1}. ${n.inLoop ? "↳ (dentro da repetição) " : ""}**[DECISÃO SE / SENÃO SE / SENÃO]**`;
+      n.cases.forEach((c, k) => { l += `\n   - **${k === 0 ? "Se" : "Senão se"} \`${c.cond}\`:** \`${c.action}\``; });
+      l += `\n   - **Senão:** \`${n.elseText || "seguir"}\``;
+      if (n.note) l += `\n   - *Para quê:* ${n.note}`;
+      return l;
+    }
     let l = `${i + 1}. ${n.inLoop ? "↳ (dentro da repetição) " : ""}**[${tag[n.type]}]** \`${n.text}\``;
     if (n.type === "if") l += `\n   - **Se sim:** \`${n.trueText || "seguir"}\`\n   - **Se não:** \`${n.falseText || "seguir"}\``;
     if (n.note) l += `\n   - *Para quê:* ${n.note}`;
