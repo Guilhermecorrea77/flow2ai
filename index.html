@@ -85,7 +85,7 @@
     .tool-select .svg-node:hover { filter: drop-shadow(0 3px 6px rgba(15,23,42,.18)); }
     .svg-node:focus-visible { filter: drop-shadow(0 0 0 #000) drop-shadow(0 0 4px #2563eb) drop-shadow(0 0 4px #2563eb); }
     .svg-node.is-selected { filter: drop-shadow(0 0 3px #2563eb) drop-shadow(0 0 6px rgba(37,99,235,.55)); }
-    .svg-node.is-active { filter: drop-shadow(0 0 4px #16a34a) drop-shadow(0 0 10px rgba(22,163,74,.7)); }
+    .svg-node.is-active:not(.has-branch) { filter: drop-shadow(0 0 4px #16a34a) drop-shadow(0 0 10px rgba(22,163,74,.7)); }
     .branch-on { filter: drop-shadow(0 0 4px #16a34a) drop-shadow(0 0 8px rgba(22,163,74,.6)); }
     .branch-off { opacity: .28; }
     .dim-others .svg-node:not(.is-selected) { opacity: .45; }
@@ -119,8 +119,8 @@
       cursor: pointer; white-space: nowrap; text-align: left;
     }
     .pal-btn:hover { background: #f1f5f9; }
-    .pal-btn .lbl { opacity: 0; transition: opacity .15s ease; }
-    .palette:hover .pal-btn .lbl, .palette:focus-within .pal-btn .lbl { opacity: 1; }
+    .palette .lbl { opacity: 0; transition: opacity .15s ease; }
+    .palette:hover .lbl, .palette:focus-within .lbl { opacity: 1; }
 
     /* Cartões da galeria */
     .ex-card {
@@ -218,7 +218,7 @@
 
         <!-- Paleta de blocos (fina, expande) -->
         <div class="palette absolute left-3 top-3 z-20 hud rounded-2xl p-1.5 space-y-0.5" onmousedown="event.stopPropagation()" aria-label="Adicionar bloco">
-          <div class="h-8 flex items-center px-3 text-xs font-bold text-slate-500 whitespace-nowrap"><span aria-hidden="true">＋</span><span class="lbl ml-3">Adicionar bloco</span></div>
+          <div class="h-8 flex items-center px-3 text-xs font-bold text-slate-500 whitespace-nowrap"><span class="w-5 text-center shrink-0" aria-hidden="true">＋</span><span class="lbl ml-3">Adicionar bloco</span></div>
           <button type="button" class="pal-btn" onclick="addBlock('assign')" title="Variável: guarda um valor">
             <span class="w-5 h-4 shrink-0 rounded-sm" style="background:#f7f7d4;border:2px solid #8c8c5a"></span><span class="lbl">Guardar valor</span></button>
           <button type="button" class="pal-btn" onclick="addBlock('input')" title="Entrada: pergunta ao usuário">
@@ -974,7 +974,7 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
     const s = SHAPES.if;
 
     const svg = `
-      <g ${nodeAttrs(i)}>
+      <g ${nodeAttrs(i, isAct ? " has-branch" : "")}>
         <g class="${fCls}">
           ${path(`${cx - dw / 2},${mid} ${lx},${mid} ${lx},${boxTop - 2}`)}
           ${shapeSvg(branchType(n.falseText), lx, boxTop, fl, 1.4, fb.w, bh)}
@@ -987,7 +987,7 @@ function drawNode(i, cx, top, ext, nodeAttrs) {
           ${path(`${rx},${boxTop + bh} ${rx},${merge} ${cx + 8},${merge}`)}
           ${pill((cx + dw / 2 + rx) / 2, mid - 14, "✓ Sim", true)}
         </g>
-        <polygon points="${cx},${top} ${cx + dw / 2},${mid} ${cx},${top + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>
+        <polygon class="${isAct ? "branch-on" : ""}" points="${cx},${top} ${cx + dw / 2},${mid} ${cx},${top + dh} ${cx - dw / 2},${mid}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="${sw}"/>
         ${textEl(lines, cx, mid, 12.5, 600)}
         <circle cx="${cx}" cy="${merge}" r="6" fill="${s.fill}" stroke="${s.stroke}" stroke-width="1.6"/>
       </g>`;
@@ -1031,10 +1031,10 @@ function zoomBy(d, cx, cy) {
 function fitView() {
   const c = document.getElementById("canvas");
   const vw = c.clientWidth, vh = c.clientHeight;
-  const availW = vw - 90, availH = vh - 130;
+  const availW = vw - 90, availH = vh - 156;
   pz = +Math.max(0.35, Math.min(1.1, availW / svgW, availH / svgH)).toFixed(2);
   px = Math.round(70 + (availW - svgW * pz) / 2);
-  py = Math.round(56 + Math.max(0, (availH - svgH * pz) / 2));
+  py = Math.round(52 + Math.max(0, (availH - svgH * pz) / 2));
   applyView();
 }
 const isBg = t => t.id === "canvas" || t.id === "stage" || t.id === "flowSvg";
